@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::associated_token::get_associated_token_address;
 use anchor_spl::token::TokenAccount;
 
+use super::require_top_level;
 use crate::error::GuardError;
 use crate::state::{Snapshot, SNAPSHOT_SEED};
 
@@ -23,9 +24,13 @@ pub struct TakeSnapshot<'info> {
         bump = snapshot.bump,
     )]
     pub snapshot: Account<'info, Snapshot>,
+    /// Only the agent can set its own base (G-03).
+    #[account(constraint = agent.key() == snapshot.agent @ GuardError::InvalidAgent)]
+    pub agent: Signer<'info>,
 }
 
 pub fn handle_snapshot(ctx: Context<TakeSnapshot>) -> Result<()> {
+    require_top_level()?;
     let snapshot = &mut ctx.accounts.snapshot;
     snapshot.amount = ctx.accounts.agent_token_account.amount;
     snapshot.slot = Clock::get()?.slot;

@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
 
+// New codes go at the end: clients and the UI match on the existing numbers (6004 is MinDeltaNotMet).
 #[error_code]
 pub enum GuardError {
     #[msg("Token account owner is not the snapshot agent")]
@@ -14,4 +15,12 @@ pub enum GuardError {
     MinDeltaNotMet,
     #[msg("Token account is not the associated token account of the snapshot agent and mint")]
     NotAssociatedTokenAccount,
+    #[msg("The signer is not the snapshot agent")]
+    InvalidAgent,
+    #[msg("The guard must be called by the transaction, not by another program")]
+    CpiNotAllowed,
+    #[msg("No guard snapshot of this token account earlier in this transaction")]
+    MissingSnapshot,
+    #[msg("The transaction calls the guard snapshot more than once")]
+    RepeatedSnapshot,
 }

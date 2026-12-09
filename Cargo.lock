@@ -1492,13 +1492,22 @@ version = "0.1.0"
 dependencies = [
  "anchor-lang",
  "anchor-spl",
+ "guard-cpi-probe",
  "litesvm",
  "litesvm-token",
  "solana-clock 4.0.0",
+ "solana-instructions-sysvar 3.0.1",
  "solana-keypair",
  "solana-message",
  "solana-signer",
  "solana-transaction",
+]
+
+[[package]]
+name = "guard-cpi-probe"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
 ]
 
 [[package]]

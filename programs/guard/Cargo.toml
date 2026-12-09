@@ -22,11 +22,15 @@ idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
 [dependencies]
 anchor-lang = "1.0.1"
 anchor-spl = { version = "1.0.1", default-features = false, features = ["token", "token_2022", "associated_token", "solana-v3"] }
+# Same crate and version Anchor uses for the `solana-v3` cohort; read in `assert_min_delta` (G-01).
+solana-instructions-sysvar = "3.0.1"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
 
 [dev-dependencies]
+# Test-only program that calls the guard by CPI (G-02); never deployed.
+guard-cpi-probe = { path = "../guard-cpi-probe", features = ["no-entrypoint"] }
 litesvm = "0.17"
 litesvm-token = "0.17"
 solana-clock = "4.0.0"
