@@ -2,7 +2,17 @@ import { getAssertMinDeltaInstruction, getSnapshotInstruction } from "@xargos/gu
 import { BuildResponse, ErrorResponse } from "@xargos/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { Recipe } from "../recipes/types";
-import { AGENT, config, GUARD, MINT, SNAPSHOT, setup, step, WATCHED } from "./recipe-test-kit";
+import {
+  AGENT,
+  AGENT_SIGNER,
+  config,
+  GUARD,
+  MINT,
+  SNAPSHOT,
+  setup,
+  step,
+  WATCHED,
+} from "./recipe-test-kit";
 
 describe("POST /recipes/:id/build with x402", () => {
   it("asks for payment first and does not build anything", async () => {
@@ -108,7 +118,10 @@ describe("free rebuild with a buildId (D19)", () => {
       return {
         steps: [
           step(
-            getSnapshotInstruction({ agentTokenAccount: WATCHED, snapshot: SNAPSHOT }, config),
+            getSnapshotInstruction(
+              { agentTokenAccount: WATCHED, snapshot: SNAPSHOT, agent: AGENT_SIGNER },
+              config,
+            ),
             "Record",
           ),
           step(
@@ -116,6 +129,7 @@ describe("free rebuild with a buildId (D19)", () => {
               {
                 agentTokenAccount: WATCHED,
                 snapshot: SNAPSHOT,
+                agent: AGENT_SIGNER,
                 minDelta: fixed?.minDelta ?? 9_900_000n,
               },
               config,

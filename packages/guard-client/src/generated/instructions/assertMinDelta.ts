@@ -6,7 +6,7 @@
  * @see https://github.com/codama-idl/codama
  */
 
-import { combineCodec, fixDecoderSize, fixEncoderSize, getBytesDecoder, getBytesEncoder, getStructDecoder, getStructEncoder, getU64Decoder, getU64Encoder, SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, SolanaError, transformEncoder, type AccountMeta, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type Instruction, type InstructionWithAccounts, type InstructionWithData, type ReadonlyAccount, type ReadonlyUint8Array } from '@solana/kit';
+import { combineCodec, fixDecoderSize, fixEncoderSize, getBytesDecoder, getBytesEncoder, getStructDecoder, getStructEncoder, getU64Decoder, getU64Encoder, SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, SolanaError, transformEncoder, type AccountMeta, type AccountSignerMeta, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type Instruction, type InstructionWithAccounts, type InstructionWithData, type ReadonlyAccount, type ReadonlySignerAccount, type ReadonlyUint8Array, type TransactionSigner } from '@solana/kit';
 import { getAccountMetaFactory, type ResolvedInstructionAccount } from '@solana/program-client-core';
 import { GUARD_PROGRAM_ADDRESS } from '../programs';
 
@@ -14,8 +14,8 @@ export const ASSERT_MIN_DELTA_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array
 
 export function getAssertMinDeltaDiscriminatorBytes(): ReadonlyUint8Array { return fixEncoderSize(getBytesEncoder(), 8).encode(ASSERT_MIN_DELTA_DISCRIMINATOR); }
 
-export type AssertMinDeltaInstruction<TProgram extends string = typeof GUARD_PROGRAM_ADDRESS, TAccountAgentTokenAccount extends string | AccountMeta<string> = string, TAccountSnapshot extends string | AccountMeta<string> = string, TRemainingAccounts extends readonly AccountMeta<string>[] = []> =
-Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array> & InstructionWithAccounts<[TAccountAgentTokenAccount extends string ? ReadonlyAccount<TAccountAgentTokenAccount> : TAccountAgentTokenAccount, TAccountSnapshot extends string ? ReadonlyAccount<TAccountSnapshot> : TAccountSnapshot, ...TRemainingAccounts]>;
+export type AssertMinDeltaInstruction<TProgram extends string = typeof GUARD_PROGRAM_ADDRESS, TAccountAgentTokenAccount extends string | AccountMeta<string> = string, TAccountSnapshot extends string | AccountMeta<string> = string, TAccountAgent extends string | AccountMeta<string> = string, TAccountInstructions extends string | AccountMeta<string> = "Sysvar1nstructions1111111111111111111111111", TRemainingAccounts extends readonly AccountMeta<string>[] = []> =
+Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array> & InstructionWithAccounts<[TAccountAgentTokenAccount extends string ? ReadonlyAccount<TAccountAgentTokenAccount> : TAccountAgentTokenAccount, TAccountSnapshot extends string ? ReadonlyAccount<TAccountSnapshot> : TAccountSnapshot, TAccountAgent extends string ? ReadonlySignerAccount<TAccountAgent> & AccountSignerMeta<TAccountAgent> : TAccountAgent, TAccountInstructions extends string ? ReadonlyAccount<TAccountInstructions> : TAccountInstructions, ...TRemainingAccounts]>;
 
 export type AssertMinDeltaInstructionData = { discriminator: ReadonlyUint8Array; minDelta: bigint;  };
 
@@ -33,18 +33,21 @@ export function getAssertMinDeltaInstructionDataCodec(): FixedSizeCodec<AssertMi
     return combineCodec(getAssertMinDeltaInstructionDataEncoder(), getAssertMinDeltaInstructionDataDecoder());
 }
 
-export type AssertMinDeltaInput<TAccountAgentTokenAccount extends string = string, TAccountSnapshot extends string = string> =  {
+export type AssertMinDeltaInput<TAccountAgentTokenAccount extends string = string, TAccountSnapshot extends string = string, TAccountAgent extends string = string, TAccountInstructions extends string = string> =  {
   agentTokenAccount: Address<TAccountAgentTokenAccount>;
 snapshot: Address<TAccountSnapshot>;
+/** The guarantee is about the agent that signs the transaction (G-03). */
+agent: TransactionSigner<TAccountAgent>;
+instructions?: Address<TAccountInstructions>;
 minDelta: AssertMinDeltaInstructionDataArgs["minDelta"];
 }
 
-export function getAssertMinDeltaInstruction<TAccountAgentTokenAccount extends string, TAccountSnapshot extends string, TProgramAddress extends Address = typeof GUARD_PROGRAM_ADDRESS>(input: AssertMinDeltaInput<TAccountAgentTokenAccount, TAccountSnapshot>, config?: { programAddress?: TProgramAddress } ): AssertMinDeltaInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot> {
+export function getAssertMinDeltaInstruction<TAccountAgentTokenAccount extends string, TAccountSnapshot extends string, TAccountAgent extends string, TAccountInstructions extends string, TProgramAddress extends Address = typeof GUARD_PROGRAM_ADDRESS>(input: AssertMinDeltaInput<TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent, TAccountInstructions>, config?: { programAddress?: TProgramAddress } ): AssertMinDeltaInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent, TAccountInstructions> {
   // Program address.
 const programAddress = config?.programAddress ?? GUARD_PROGRAM_ADDRESS;
 
  // Original accounts.
-const originalAccounts = { agentTokenAccount: { value: input.agentTokenAccount ?? null, isWritable: false }, snapshot: { value: input.snapshot ?? null, isWritable: false } }
+const originalAccounts = { agentTokenAccount: { value: input.agentTokenAccount ?? null, isWritable: false }, snapshot: { value: input.snapshot ?? null, isWritable: false }, agent: { value: input.agent ?? null, isWritable: false }, instructions: { value: input.instructions ?? null, isWritable: false } }
 const accounts = originalAccounts as Record<keyof typeof originalAccounts, ResolvedInstructionAccount>;
 
 
@@ -52,22 +55,28 @@ const accounts = originalAccounts as Record<keyof typeof originalAccounts, Resol
 const args = { ...input,  };
 
 
-
+// Resolve default values.
+if (!accounts.instructions.value) {
+accounts.instructions.value = 'Sysvar1nstructions1111111111111111111111111' as Address<'Sysvar1nstructions1111111111111111111111111'>;
+}
 
 const getAccountMeta = getAccountMetaFactory(programAddress, 'programId');
-return Object.freeze({ accounts: [getAccountMeta("agentTokenAccount", accounts.agentTokenAccount), getAccountMeta("snapshot", accounts.snapshot)], data: getAssertMinDeltaInstructionDataEncoder().encode(args as AssertMinDeltaInstructionDataArgs), programAddress } as AssertMinDeltaInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot>);
+return Object.freeze({ accounts: [getAccountMeta("agentTokenAccount", accounts.agentTokenAccount), getAccountMeta("snapshot", accounts.snapshot), getAccountMeta("agent", accounts.agent), getAccountMeta("instructions", accounts.instructions)], data: getAssertMinDeltaInstructionDataEncoder().encode(args as AssertMinDeltaInstructionDataArgs), programAddress } as AssertMinDeltaInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent, TAccountInstructions>);
 }
 
 export type ParsedAssertMinDeltaInstruction<TProgram extends string = typeof GUARD_PROGRAM_ADDRESS, TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[]> = { programAddress: Address<TProgram>;
 accounts: {
 agentTokenAccount: TAccountMetas[0];
 snapshot: TAccountMetas[1];
+/** The guarantee is about the agent that signs the transaction (G-03). */
+agent: TAccountMetas[2];
+instructions: TAccountMetas[3];
 };
 data: AssertMinDeltaInstructionData; };
 
 export function parseAssertMinDeltaInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>): ParsedAssertMinDeltaInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 2) {
-  throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, { actualAccountMetas: instruction.accounts.length, expectedAccountMetas: 2 });
+  if (instruction.accounts.length < 4) {
+  throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, { actualAccountMetas: instruction.accounts.length, expectedAccountMetas: 4 });
 }
 let accountIndex = 0;
 const getNextAccount = () => {
@@ -75,5 +84,5 @@ const getNextAccount = () => {
   accountIndex += 1;
   return accountMeta;
 }
-  return { programAddress: instruction.programAddress, accounts: { agentTokenAccount: getNextAccount(), snapshot: getNextAccount() }, data: getAssertMinDeltaInstructionDataDecoder().decode(instruction.data) };
+  return { programAddress: instruction.programAddress, accounts: { agentTokenAccount: getNextAccount(), snapshot: getNextAccount(), agent: getNextAccount(), instructions: getNextAccount() }, data: getAssertMinDeltaInstructionDataDecoder().decode(instruction.data) };
 }

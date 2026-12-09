@@ -125,7 +125,7 @@ export function createExitOrcaLpRecipe(deps: ExitOrcaLpDeps): Recipe {
       const steps: RecipeStep[] = [
         {
           instruction: getSnapshotInstruction(
-            { agentTokenAccount: watchedAccount, snapshot },
+            { agentTokenAccount: watchedAccount, snapshot, agent: authority },
             guardConfig,
           ),
           label: "Record the demo USDC balance",
@@ -143,7 +143,7 @@ export function createExitOrcaLpRecipe(deps: ExitOrcaLpDeps): Recipe {
         ),
         {
           instruction: getAssertMinDeltaInstruction(
-            { agentTokenAccount: watchedAccount, snapshot, minDelta: min },
+            { agentTokenAccount: watchedAccount, snapshot, agent: authority, minDelta: min },
             guardConfig,
           ),
           label: "Check the minimum demo USDC received",
