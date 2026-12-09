@@ -18,10 +18,10 @@ Formato: `ID | área | descripción | gravedad | estado`.
 
 | ID | Área | Descripción | Gravedad | Estado |
 |---|---|---|---|---|
-| OC-1 | verificador | El ID del programa guard sale de la respuesta del backend (`build.guard.programId`) y no está fijado en el cliente | Alta | Issue por crear |
-| OC-2 | verificador y comparación | La cuenta vigilada (`build.guard.watchedAccount`) sale de la respuesta: el cliente no comprueba que sea la ATA del agente para el mint de USDC demo | Alta | Issue por crear |
-| OC-3 | verificador y comparación | `System Allocate` sobre la wallet del agente no se rechaza ni se detecta, y deja su SOL bloqueado para siempre | Media | Issue por crear |
-| OC-4 | comparación | Solo se comparan las cuentas que deriva el navegador más las que lista el backend: cualquier otra cuenta de token del agente se puede vaciar sin que se vea | Media (alta en mainnet) | Issue por crear |
+| OC-1 | verificador | El ID del programa guard sale de la respuesta del backend (`build.guard.programId`) y no está fijado en el cliente | Alta | Issue #149 |
+| OC-2 | verificador y comparación | La cuenta vigilada (`build.guard.watchedAccount`) sale de la respuesta: el cliente no comprueba que sea la ATA del agente para el mint de USDC demo | Alta | Issue #150 |
+| OC-3 | verificador y comparación | `System Allocate` sobre la wallet del agente no se rechaza ni se detecta, y deja su SOL bloqueado para siempre | Media | Issue #151 |
+| OC-4 | comparación | Solo se comparan las cuentas que deriva el navegador más las que lista el backend: cualquier otra cuenta de token del agente se puede vaciar sin que se vea | Media (alta en mainnet) | Issue #152 |
 | OC-5 | comparación | `MAX_SOL_DROP_LAMPORTS` es una cifra fija medida una vez en devnet | Baja | Aceptado en devnet; revisar antes de mainnet |
 | OC-6 | garantía | Solo se protege el mínimo: el valor por encima de `minDelta` se puede desviar | Info | Aceptado: es el diseño |
 
@@ -91,6 +91,6 @@ El guard y la comparación exigen que la cuenta vigilada gane al menos `minDelta
 
 ## Siguientes pasos
 
-- Una issue por cada hallazgo de gravedad media o superior (OC-1 a OC-4), con test primero.
+- Una issue por cada hallazgo de gravedad media o superior: #149 (OC-1), #150 (OC-2), #151 (OC-3) y #152 (OC-4), con test primero.
 - OC-1 y OC-2 cambian la firma de `verifyRecipeTransaction`: PR propia de `packages/shared` y después la de `apps/web`.
 - OC-4 necesita decidir el enfoque entre los dos.
