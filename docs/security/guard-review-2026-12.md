@@ -2,7 +2,7 @@
 
 Issue: #147. Reviewer: Billy. Date: 9 Dec 2026.
 
-**Scope:** `programs/guard` at `develop` (`72cdd30`), program `97YMLtF9e6tW3e2ynHASe4qCB2e8uGnyGh5AmJNkJmCm` on devnet. The off-chain checks (verifier and account compare) are reviewed in #148 and go in their own section later.
+**Scope:** `programs/guard` at `develop` (`72cdd30`), program `97YMLtF9e6tW3e2ynHASe4qCB2e8uGnyGh5AmJNkJmCm` on devnet. The off-chain checks (verifier and account compare) are reviewed in #148: [`offchain-checks-review-2026-12.md`](offchain-checks-review-2026-12.md) (OC-1 to OC-6).
 
 **Method:** the questions in #147 were answered with the code open and checked against the installed crates, the LiteSVM tests and devnet. Each answer says how it was checked.
 
@@ -12,14 +12,14 @@ The guard does what it says when it runs as built: one `snapshot` at the start o
 
 | ID   | Area                | Description                                                                         | Severity | Status                                     |
 | ---- | ------------------- | ----------------------------------------------------------------------------------- | -------- | ------------------------------------------ |
-| G-01 | Transaction binding | `assert_min_delta` accepts a snapshot from another transaction in the same slot      | high     | issue to open                              |
-| G-02 | Re-snapshot         | Any instruction between snapshot and assert can call `snapshot` again and reset the base | high | issue to open                              |
-| G-03 | Signer              | Neither instruction requires the agent to sign                                      | low      | fixed together with G-01                   |
-| G-04 | Scope               | The guard watches USDC only; the recipe can take SOL from the agent                 | medium   | issue to open                              |
-| G-05 | Upgrade authority   | One key on one laptop can replace the program; build is not verifiable              | medium   | issue to open (before mainnet)             |
+| G-01 | Transaction binding | `assert_min_delta` accepts a snapshot from another transaction in the same slot      | high     | #154                                       |
+| G-02 | Re-snapshot         | Any instruction between snapshot and assert can call `snapshot` again and reset the base | high | #155                                       |
+| G-03 | Signer              | Neither instruction requires the agent to sign                                      | low      | fixed together with G-01 (#154)             |
+| G-04 | Scope               | The guard watches USDC only; the recipe can take SOL from the agent                 | medium   | #156                                       |
+| G-05 | Upgrade authority   | One key on one laptop can replace the program; build is not verifiable              | medium   | #157 (before mainnet)                      |
 | G-06 | `init_snapshot`     | Anyone can create any agent's PDA; there is no close instruction                    | low      | accepted (reason below)                    |
 | G-07 | Token program       | Token-2022 accounts and mints are rejected                                          | info     | accepted (reason below)                    |
-| G-08 | `GUARD_FAIL` log    | The UI matches the log line anywhere in the logs, not inside the guard's call        | low      | tracked in #148 (off-chain)                |
+| G-08 | `GUARD_FAIL` log    | The UI matches the log line anywhere in the logs, not inside the guard's call        | low      | off-chain; raised in the review of #153    |
 | G-09 | Dependencies        | 4 advisories in `Cargo.lock`; none is compiled into the program                     | low      | `serde_json` update in its own PR          |
 | G-10 | Tests               | No tests for G-01, G-02, G-06, G-07 or a falling balance                            | low      | added with each fix                        |
 
@@ -53,7 +53,9 @@ Anyone who pays can create `["snap", agent, mint]` for any agent and any classic
 
 - **Griefing:** none found. The account content is fixed (`agent`, `mint`, `amount = 0`, `slot = 0`, the canonical bump), so a PDA created by an attacker is the same as the one the backend would create. The backend already treats an existing PDA as done (`services/api/src/demo/steps.ts:162`).
 - **Rent:** 89 bytes (8 + 32 + 32 + 8 + 8 + 1), about 1,510,320 lamports (0.0015 SOL), paid by whoever creates it.
-- **No close instruction:** that rent stays locked. **Accepted** on devnet: the backend pays 0.0015 SOL per demo agent. For mainnet, a `close_snapshot` signed by the agent returns the rent to the agent; it goes into the G-05 mainnet checklist.
+- **No close instruction:** that rent stays locked. **Accepted** on devnet: the backend pays 0.0015 SOL per demo agent. For mainnet, a `close_snapshot` signed by the agent returns the rent to the agent; it goes into the G-05 mainnet checklist (#157).
+
+This is also what makes OC-2 in the off-chain review possible: a backend that wants the guard to watch a worthless token can create the snapshot PDA for that mint itself. The fix for OC-2 (#150) is on the client, so G-06 stays low.
 
 ### 4. `snapshot` without a signer (G-02)
 
@@ -71,7 +73,7 @@ assert_min_delta(5)  received = 10 ≥ 5 → passes, the agent lost 40
 
 Today `verifyRecipeTransaction` blocks it: exactly two top-level guard calls, at `snapshotIndex` and `assertIndex` (`packages/shared/src/verify-transaction.ts:102-108`), and only allow-listed programs (`:90-96`), none of which calls arbitrary programs. That is a client-side defence: an integrator that skips the verifier is not protected.
 
-**Fix (issue to open):** `snapshot` rejects a CPI call (`get_stack_height() > TRANSACTION_LEVEL_STACK_HEIGHT`), and `assert_min_delta` reads the Instructions sysvar to require exactly one guard `snapshot` in the transaction, before it, over the same account.
+**Fix (#155):** `snapshot` rejects a CPI call (`get_stack_height() > TRANSACTION_LEVEL_STACK_HEIGHT`), and `assert_min_delta` reads the Instructions sysvar to require exactly one guard `snapshot` in the transaction, before it, over the same account.
 
 ### 5. Same slot is not same transaction (G-01, G-03)
 
@@ -81,7 +83,7 @@ So a transaction with only `assert_min_delta` (no `snapshot`) is checked against
 
 The verifier requires both calls in the same transaction (point 4). The program should require it too.
 
-**Fix (issue to open, same PR as G-02):** `assert_min_delta` reads the Instructions sysvar and requires the guard `snapshot` over the same token account earlier in the current transaction. The slot check stays as a second line. In the same PR, both instructions take `agent: Signer` and check `agent == snapshot.agent` (G-03): the agent signs the transaction anyway, and the guarantee is then about the signer, not about any account that matches the snapshot. That changes the instruction accounts, so the IDL, Codama client, backend builder and verifier change with it, and the program is redeployed on devnet.
+**Fix (#154, same PR as #155):** `assert_min_delta` reads the Instructions sysvar and requires the guard `snapshot` over the same token account earlier in the current transaction. The slot check stays as a second line. In the same PR, both instructions take `agent: Signer` and check `agent == snapshot.agent` (G-03): the agent signs the transaction anyway, and the guarantee is then about the signer, not about any account that matches the snapshot. That changes the instruction accounts, so the IDL, Codama client, backend builder and verifier change with it, and the program is redeployed on devnet.
 
 ### 6. Arithmetic
 
@@ -95,7 +97,7 @@ No finding. Missing test: a balance that **falls** after the snapshot (G-10).
 
 The program logs `GUARD_FAIL received={} min={}` only right before returning `MinDeltaNotMet` (custom error 6004).
 
-The UI says "guard" only when the failed instruction index equals `guardAssertIndex` **and** a line matches `/GUARD_FAIL received=(\d+) min=(\d+)/` (`apps/web/lib/solana/send.ts:176-180`, `packages/shared/src/contract.ts:134-145`). The index check holds D15. The log check is weaker: the regex runs over every log line, not only `Program log:` lines inside the guard's own call. If an earlier step logged a fake `GUARD_FAIL` and the assert then failed for another reason (`StaleSnapshot`, say), the UI would show a guard revert with made-up numbers and send the transaction. The allow-listed programs make this unlikely, so: **low**. Fix on the client: also require custom error `6004` at that index, or read only the guard's log lines. Tracked in #148.
+The UI says "guard" only when the failed instruction index equals `guardAssertIndex` **and** a line matches `/GUARD_FAIL received=(\d+) min=(\d+)/` (`apps/web/lib/solana/send.ts:176-180`, `packages/shared/src/contract.ts:134-145`). The index check holds D15. The log check is weaker: the regex runs over every log line, not only `Program log:` lines inside the guard's own call. If an earlier step logged a fake `GUARD_FAIL` and the assert then failed for another reason (`StaleSnapshot`, say), the UI would show a guard revert with made-up numbers and send the transaction. The allow-listed programs make this unlikely, so: **low**. Fix on the client: also require custom error `6004` at that index, or read only the guard's log lines. Not in the off-chain review yet; raised in the review of #153.
 
 ### 8. Scope: only USDC (G-04)
 
@@ -103,7 +105,7 @@ The guard watches one token account, the agent's USDC ATA. The Orca exit recipe 
 
 What the client covers today: `checkAgentAccounts` simulates the transaction and refuses it if the agent's SOL drops by more than `MAX_SOL_DROP_LAMPORTS` = 2,000,000 lamports (`apps/web/lib/solana/check-accounts.ts:13`, `:102`). That is checked at simulation time, not when the transaction lands, and only by our UI.
 
-**Fix (issue to open):** the guard also records the agent wallet's lamports in `snapshot`, and `assert_min_delta` takes a `max_sol_spent` argument. Related client work: #152.
+**Fix (#156):** the guard also records the agent wallet's lamports in `snapshot`, and `assert_min_delta` takes a `max_sol_spent` argument. Related client work: #152.
 
 ### 9. Upgrade authority (G-05)
 
@@ -113,7 +115,7 @@ Checked on devnet on 9 Dec 2026 with `getAccountInfo` (public devnet RPC):
 - **Upgrade authority: `2LG4z3q6FxfCcBrJEnG6NwUa5U2wcRo5EwUnsRpkbZ2X`**, the `deployer` key (D32). Not the server's `facilitator` key. ✅
 - The deployed bytecode is the same as `target/deploy/guard.so` (SHA-256 `51d4e4313a3d37ce…` for both, rest of the account zeros). That `.so` was built at 07:34 on 29 Oct, one minute after the last change to `programs/guard/src` (`2995a37`).
 
-**For mainnet:** one key on one laptop can replace the guard with a version that never reverts, which removes the whole guarantee. Proposal, to decide in the issue:
+**For mainnet:** one key on one laptop can replace the guard with a version that never reverts, which removes the whole guarantee. Proposal, to decide in #157:
 
 1. Deploy with a **Squads multisig** as upgrade authority (2 of 3: Billy, Leandro, a cold key).
 2. Use a **verifiable build** (`solana-verify`) so anyone can check the bytecode against the source.
@@ -161,7 +163,7 @@ Missing, each added with its fix:
 
 ## Next steps
 
-1. Open the issues for G-01, G-02, G-04 and G-05, and put their numbers in the table.
-2. G-01 + G-02 + G-03 in one PR: test first, then the fix, IDL and client, devnet redeploy with the transaction signature. Target: 21 Dec.
+1. #154 + #155 (G-01, G-02, G-03) in one PR: tests first, then the fix, IDL and client, devnet redeploy with the transaction signature. Target: 21 Dec.
+2. #156 (G-04) after it, on the same instructions.
 3. `serde_json` update in a `chore(guard)` PR.
-4. Add the "Off-chain checks" section when #148 is done.
+4. #157 (G-05) before any mainnet work.
