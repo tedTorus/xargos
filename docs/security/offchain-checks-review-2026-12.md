@@ -23,6 +23,7 @@ Formato: `ID | área | descripción | gravedad | estado`.
 | OC-3 | verificador y comparación | `System Allocate` sobre la wallet del agente no se rechaza ni se detecta, y deja su SOL bloqueado para siempre | Media | Issue #151 |
 | OC-4 | comparación | Solo se comparan las cuentas que deriva el navegador más las que lista el backend: cualquier otra cuenta de token del agente se puede vaciar sin que se vea | Media (alta en mainnet) | Issue #152 |
 | OC-5 | comparación | `MAX_SOL_DROP_LAMPORTS` es una cifra fija medida una vez en devnet | Baja | Aceptado en devnet; revisar antes de mainnet |
+| OC-7 | envío | La web busca la línea `GUARD_FAIL` en todo el log de la simulación, no solo dentro de la llamada al guard | Baja | Pendiente (G-08 en `guard-review-2026-12.md`, #158) |
 | OC-6 | garantía | Solo se protege el mínimo: el valor por encima de `minDelta` se puede desviar | Info | Aceptado: es el diseño |
 
 ### OC-1 · El ID del guard no está fijado en el cliente (alta)
@@ -40,6 +41,8 @@ Formato: `ID | área | descripción | gravedad | estado`.
 **Escenario:** el backend crea un token sin valor y un pool de Whirlpool contra SOL. La transacción vende las posiciones del agente en ese pool, y `watchedAccount` es la ATA del agente para el token sin valor. El guard (el de verdad) ve que ese saldo sube al menos `minDelta` y no revierte; la simulación también lo ve subir. El agente recibe tokens que no valen nada. Whirlpool es un programa permitido y el agente es dueño de la ATA, así que nada lo para.
 
 **Arreglo propuesto:** el cliente calcula la cuenta vigilada él mismo, como `associatedTokenAddress(agent, DEMO_USDC_MINT, TOKEN_PROGRAM)`, y rechaza la respuesta si no coincide. Hace falta que el cliente conozca el mint de USDC demo por una vía que no sea la misma respuesta (constante o variable de entorno de la web). Mismo cambio de contrato que OC-1.
+
+En la cadena nada lo impide, porque `init_snapshot` no tiene restricciones: cualquiera puede crear la PDA `["snap", agent, mint]` del agente para el token sin valor (G-06 en `guard-review-2026-12.md`). El arreglo sigue siendo el del cliente (#150).
 
 ### OC-3 · `System Allocate` bloquea el SOL del agente (media)
 
@@ -75,6 +78,14 @@ La primera es más estricta y no depende del RPC.
 
 Para la demo es razonable. En mainnet, con posiciones más grandes, un margen fijo puede quedarse corto (falsos rechazos) o, si se sube, dejar sacar más SOL. **Recomendación:** antes de mainnet, que el margen dependa de la cotización (por ejemplo, la comisión estimada más un porcentaje del SOL que mueve la receta).
 
+### OC-7 · La línea `GUARD_FAIL` se busca en todo el log (baja)
+
+`send.ts:176-180` decide que la simulación falló por el guard si se cumplen dos condiciones: la instrucción que falla es `guardAssertIndex` y alguna línea del log cumple `GUARD_FAIL_RE` (`parseGuardFail`, `packages/shared/src/contract.ts:134-145`). El índice está bien (D15). El problema es que la regex se aplica a todas las líneas del log, no solo a las `Program log:` que escribe el guard dentro de su llamada. Si la web cree que es un fallo del guard, envía la transacción con `skipPreflight` (`send.ts:201`).
+
+**Escenario:** un paso anterior de la receta escribe un `GUARD_FAIL received=… min=…` falso y después el assert falla por otra causa (`StaleSnapshot`, por ejemplo). La UI enseña un revert del guard con números inventados y envía la transacción. La cadena la revierte igual, así que el agente solo pierde la comisión, pero la UI le cuenta algo que no pasó. Con la lista de programas permitidos es poco probable, y por eso la gravedad es baja.
+
+**Arreglo propuesto:** exigir además que el error en ese índice sea `Custom(6004)` (`MinDeltaNotMet`, `programs/guard/src/error.rs`), o leer solo las líneas del log que están dentro de la llamada al guard.
+
 ### OC-6 · Solo se protege el mínimo (info)
 
 El guard y la comparación exigen que la cuenta vigilada gane al menos `minDelta` (`check-accounts.ts:97–99`). Lo que la receta saque por encima del mínimo (hoy, con `GUARD_SLIPPAGE_BPS = 100`, hasta un 1 % de la cotización) no está protegido: si una instrucción de la receta lo manda a otra cuenta, ni el guard ni la comparación lo paran. Si Whirlpool deja hacerlo con una cuenta de destino que no sea del agente queda sin comprobar. Es el diseño ("delivered as promised, or not executed at all"): se promete el mínimo, no el máximo. Conviene decirlo así en la documentación para agentes.
@@ -82,7 +93,7 @@ El guard y la comparación exigen que la cuenta vigilada gane al menos `minDelta
 ## Respuestas a las preguntas de la issue
 
 1. **¿Están cerrados los dos agujeros de la revisión de #79–#81?** Sí.
-   - Segundo `snapshot`: el guard tiene que aparecer exactamente dos veces, en `snapshotIndex` y en `assertIndex` (`verify-transaction.ts:104–109`). Test: "rejects a second snapshot, which would reset the base after a theft".
+   - Segundo `snapshot`: el guard tiene que aparecer exactamente dos veces, en `snapshotIndex` y en `assertIndex` (`verify-transaction.ts:104–109`). Test: "rejects a second snapshot, which would reset the base after a theft". Hoy solo lo para el verificador: la cadena todavía no (G-01 #154 y G-02 #155). Cuando se arreglen, esta comprobación del cliente pasará a ser una segunda barrera.
    - Instrucciones que ceden el control sin mover saldo: se rechazan `Assign`, `AssignWithSeed` y, en Token y Token-2022, `Approve`, `SetAuthority` y `ApproveChecked` (líneas 27–46). Test: el `it.each` con las ocho combinaciones.
    - Falta `Allocate` en esa misma lista: es OC-3.
 2. **¿Puede una instrucción de ComputeBudget, u otra, antes del snapshot tocar la cuenta vigilada?** No. Cualquier instrucción anterior al snapshot que incluya la cuenta vigilada se rechaza (líneas 120–124), y ComputeBudget no recibe cuentas. Test: "rejects an instruction that moves the watched account before the snapshot". Esto vale para la cuenta que dice la respuesta; si la respuesta miente sobre cuál es, ver OC-2.
@@ -94,3 +105,4 @@ El guard y la comparación exigen que la cuenta vigilada gane al menos `minDelta
 - Una issue por cada hallazgo de gravedad media o superior: #149 (OC-1), #150 (OC-2), #151 (OC-3) y #152 (OC-4), con test primero.
 - OC-1 y OC-2 cambian la firma de `verifyRecipeTransaction`: PR propia de `packages/shared` y después la de `apps/web`.
 - OC-4 necesita decidir el enfoque entre los dos.
+- OC-7 es baja y no tiene issue propia: se sigue como G-08 en la revisión del guard (#158).
