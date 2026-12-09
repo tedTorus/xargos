@@ -23,7 +23,7 @@ Formato: `ID | área | descripción | gravedad | estado`.
 | OC-3 | verificador y comparación | `System Allocate` sobre la wallet del agente no se rechaza ni se detecta, y deja su SOL bloqueado para siempre | Media | Issue #151 |
 | OC-4 | comparación | Solo se comparan las cuentas que deriva el navegador más las que lista el backend: cualquier otra cuenta de token del agente se puede vaciar sin que se vea | Media (alta en mainnet) | Issue #152 |
 | OC-5 | comparación | `MAX_SOL_DROP_LAMPORTS` es una cifra fija medida una vez en devnet | Baja | Aceptado en devnet; revisar antes de mainnet |
-| OC-7 | envío | La web busca la línea `GUARD_FAIL` en todo el log de la simulación, no solo dentro de la llamada al guard | Baja | Pendiente (G-08 en `guard-review-2026-12.md`, #158) |
+| OC-7 | envío | La web busca la línea `GUARD_FAIL` en todo el log de la simulación, no solo dentro de la llamada al guard | Baja | Issue #160 (G-08 en `guard-review-2026-12.md`) |
 | OC-6 | garantía | Solo se protege el mínimo: el valor por encima de `minDelta` se puede desviar | Info | Aceptado: es el diseño |
 
 ### OC-1 · El ID del guard no está fijado en el cliente (alta)
@@ -105,4 +105,4 @@ El guard y la comparación exigen que la cuenta vigilada gane al menos `minDelta
 - Una issue por cada hallazgo de gravedad media o superior: #149 (OC-1), #150 (OC-2), #151 (OC-3) y #152 (OC-4), con test primero.
 - OC-1 y OC-2 cambian la firma de `verifyRecipeTransaction`: PR propia de `packages/shared` y después la de `apps/web`.
 - OC-4 necesita decidir el enfoque entre los dos.
-- OC-7 es baja y no tiene issue propia: se sigue como G-08 en la revisión del guard (#158).
+- OC-7 (#160) es baja y se arregla solo en `apps/web`, sin tocar `packages/shared`. En la revisión del guard es G-08 (#158).
