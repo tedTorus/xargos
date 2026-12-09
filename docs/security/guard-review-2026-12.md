@@ -2,7 +2,7 @@
 
 Issue: #147. Reviewer: Billy. Date: 9 Dec 2026.
 
-**Scope:** `programs/guard` at `develop` (`72cdd30`), program `97YMLtF9e6tW3e2ynHASe4qCB2e8uGnyGh5AmJNkJmCm` on devnet. The off-chain checks (verifier and account compare) are reviewed in #148: [`offchain-checks-review-2026-12.md`](offchain-checks-review-2026-12.md) (OC-1 to OC-6).
+**Scope:** `programs/guard` at `develop` (`72cdd30`), program `97YMLtF9e6tW3e2ynHASe4qCB2e8uGnyGh5AmJNkJmCm` on devnet. The off-chain checks (verifier and account compare) are reviewed in #148: [`offchain-checks-review-2026-12.md`](offchain-checks-review-2026-12.md) (OC-1 to OC-7).
 
 **Method:** the questions in #147 were answered with the code open and checked against the installed crates, the LiteSVM tests and devnet. Each answer says how it was checked.
 
@@ -19,7 +19,7 @@ The guard does what it says when it runs as built: one `snapshot` at the start o
 | G-05 | Upgrade authority   | One key on one laptop can replace the program; build is not verifiable              | medium   | #157 (before mainnet)                      |
 | G-06 | `init_snapshot`     | Anyone can create any agent's PDA; there is no close instruction                    | low      | accepted (reason below)                    |
 | G-07 | Token program       | Token-2022 accounts and mints are rejected                                          | info     | accepted (reason below)                    |
-| G-08 | `GUARD_FAIL` log    | The UI matches the log line anywhere in the logs, not inside the guard's call        | low      | off-chain; raised in the review of #153    |
+| G-08 | `GUARD_FAIL` log    | The UI matches the log line anywhere in the logs, not inside the guard's call        | low      | off-chain: OC-7 in #153                    |
 | G-09 | Dependencies        | 4 advisories in `Cargo.lock`; none is compiled into the program                     | low      | `serde_json` update in its own PR          |
 | G-10 | Tests               | No tests for G-01, G-02, G-06, G-07 or a falling balance                            | low      | added with each fix                        |
 
@@ -39,7 +39,7 @@ No finding for the PDA checks (question 2) or the arithmetic (question 6).
 
 **Is that what we want?** Yes, for now. USDC on Solana mainnet is a classic SPL Token mint (assumed from public docs; not checked here, because this repo does not call mainnet RPC). Checking it on the explorer is part of the mainnet checklist (G-05 issue). If a Token-2022 stablecoin is ever needed, the change is `token_interface::TokenAccount` plus the ATA derived with the account's owner program, and new tests.
 
-The `token_2022` feature of `anchor-spl` is enabled in `programs/guard/Cargo.toml` but not used. It can be removed in the G-01 PR.
+The `token_2022` feature of `anchor-spl` is enabled in `programs/guard/Cargo.toml` but not used by the program. It cannot simply be removed: the IDL build (`idl-build`) needs it for `token_interface`, and the build fails without it. Leave it; revisit in the `chore(guard)` PR that updates `serde_json` (G-09).
 
 ### 2. PDA seeds and bump
 
@@ -97,7 +97,7 @@ No finding. Missing test: a balance that **falls** after the snapshot (G-10).
 
 The program logs `GUARD_FAIL received={} min={}` only right before returning `MinDeltaNotMet` (custom error 6004).
 
-The UI says "guard" only when the failed instruction index equals `guardAssertIndex` **and** a line matches `/GUARD_FAIL received=(\d+) min=(\d+)/` (`apps/web/lib/solana/send.ts:176-180`, `packages/shared/src/contract.ts:134-145`). The index check holds D15. The log check is weaker: the regex runs over every log line, not only `Program log:` lines inside the guard's own call. If an earlier step logged a fake `GUARD_FAIL` and the assert then failed for another reason (`StaleSnapshot`, say), the UI would show a guard revert with made-up numbers and send the transaction. The allow-listed programs make this unlikely, so: **low**. Fix on the client: also require custom error `6004` at that index, or read only the guard's log lines. Not in the off-chain review yet; raised in the review of #153.
+The UI says "guard" only when the failed instruction index equals `guardAssertIndex` **and** a line matches `/GUARD_FAIL received=(\d+) min=(\d+)/` (`apps/web/lib/solana/send.ts:176-180`, `packages/shared/src/contract.ts:134-145`). The index check holds D15. The log check is weaker: the regex runs over every log line, not only `Program log:` lines inside the guard's own call. If an earlier step logged a fake `GUARD_FAIL` and the assert then failed for another reason (`StaleSnapshot`, say), the UI would show a guard revert with made-up numbers and send the transaction. The allow-listed programs make this unlikely, so: **low**. Fix on the client: also require custom error `6004` at that index, or read only the guard's log lines. Tracked as OC-7 in the off-chain review (#153).
 
 ### 8. Scope: only USDC (G-04)
 
