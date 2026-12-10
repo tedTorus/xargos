@@ -6,6 +6,7 @@ import {
   TOKEN_PROGRAM,
   WSOL_MINT,
 } from "@/lib/solana/ata";
+import { DEMO_USDC_MINT, GUARD_PROGRAM_ID } from "@/lib/solana/guard";
 import {
   failedInstructionIndex,
   type SendRpc,
@@ -21,8 +22,12 @@ import type { Run } from "./types";
  * x402 (el USDC de Circle en devnet es del programa Token clásico). Las deriva el navegador y les
  * suma las que lista el backend: si el backend quitara una, se compararía igual.
  */
-async function watchedAccounts(run: Run, { paymentMint }: SignContext): Promise<WatchedAccounts> {
-  const { watchedAccount, minDelta } = run.build.guard;
+async function watchedAccounts(
+  run: Run,
+  watchedAccount: string,
+  { paymentMint }: SignContext,
+): Promise<WatchedAccounts> {
+  const { minDelta } = run.build.guard;
   const payment = paymentMint
     ? await associatedTokenAddress(run.agent, paymentMint, TOKEN_PROGRAM)
     : undefined;
@@ -45,7 +50,8 @@ async function watchedAccounts(run: Run, { paymentMint }: SignContext): Promise<
 /**
  * El signer de devnet: la clave del agente, en este navegador, firma la tx del build (D13).
  * Antes de firmar comprueba la tx sin fiarse del backend (`verifyRecipeTransaction`): el agente
- * firma solo, programas conocidos, el guard donde dice el build y su mínimo. Lo que no se ve en
+ * firma solo, programas conocidos, el guard desplegado (no el que diga el build) sobre su propia
+ * cuenta de USDC demo, donde dice el build, y su mínimo. Lo que no se ve en
  * la tx (los saldos) lo compara `signAndSend` en la simulación.
  */
 export function createRealSigner({
@@ -58,7 +64,12 @@ export function createRealSigner({
   verify?: typeof verifyRecipeTransaction;
 }): DemoSigner {
   return async (run, signal, context = {}) => {
-    const check = verify(run.build.transaction, run.build, run.agent);
+    // La cuenta vigilada la deriva el navegador: la de la respuesta solo vale si coincide (OC-2).
+    const watchedAccount = await associatedTokenAddress(run.agent, DEMO_USDC_MINT, TOKEN_PROGRAM);
+    const check = verify(run.build.transaction, run.build, run.agent, {
+      guardProgramId: GUARD_PROGRAM_ID,
+      watchedAccount,
+    });
     if (!check.ok) {
       throw new ApiClientError(
         "INTERNAL",
@@ -71,7 +82,7 @@ export function createRealSigner({
       keyPair,
       transactionBase64: run.build.transaction,
       guardAssertIndex: assertIndex,
-      watch: await watchedAccounts(run, context),
+      watch: await watchedAccounts(run, watchedAccount, context),
       signal,
     });
     if (err === null) return { outcome: "confirmed", signature };

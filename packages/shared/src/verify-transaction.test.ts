@@ -36,7 +36,7 @@ const snapshot: Instruction = {
   accounts,
   data: new Uint8Array([144, 236, 6, 133, 233, 160, 21, 94]),
 };
-const assertMin = (min: bigint, program = GUARD): Instruction => ({
+const assertMin = (min: bigint, program: Address = GUARD): Instruction => ({
   programAddress: program,
   accounts,
   data: new Uint8Array([250, 209, 147, 108, 157, 58, 206, 34, ...u64(min)]),
@@ -68,10 +68,46 @@ const build = (assertIndex = 2, snapshotIndex = 0) => ({
   },
 });
 const good = [snapshot, middle, assertMin(9_900_000n)];
+/** What the agent knows without asking the backend: the deployed guard and its own USDC account. */
+const EXPECTED = { guardProgramId: GUARD, watchedAccount: WATCHED };
 
 describe("verifyRecipeTransaction", () => {
   it("accepts the transaction the response describes", () => {
-    expect(verifyRecipeTransaction(tx(good), build(), AGENT)).toEqual({ ok: true });
+    expect(verifyRecipeTransaction(tx(good), build(), AGENT, EXPECTED)).toEqual({ ok: true });
+  });
+
+  it("rejects a guard that is not the deployed one, even if the transaction calls it (OC-1)", () => {
+    // A backend's own program with the guard's discriminators and no checks.
+    const FAKE_GUARD = address("D1PzuAbRJB1io3awJX2GDoiL1ihwK9Kt9yfciLrgJFss");
+    const fake = { ...build(), guard: { ...build().guard, programId: FAKE_GUARD } };
+    const result = verifyRecipeTransaction(
+      tx([{ ...snapshot, programAddress: FAKE_GUARD }, middle, assertMin(9_900_000n, FAKE_GUARD)]),
+      fake,
+      AGENT,
+      EXPECTED,
+    );
+    expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/guard program/) });
+  });
+
+  it("rejects a watched account that is not the agent's demo USDC account (OC-2)", () => {
+    // Say, the agent's account for a worthless token the backend can pump.
+    const WORTHLESS = address("SysvarS1otHashes111111111111111111111111111");
+    const onWorthless = [
+      { address: WORTHLESS, role: AccountRole.READONLY },
+      { address: SNAPSHOT, role: AccountRole.WRITABLE },
+    ];
+    const fake = { ...build(), guard: { ...build().guard, watchedAccount: WORTHLESS } };
+    const result = verifyRecipeTransaction(
+      tx([
+        { ...snapshot, accounts: onWorthless },
+        middle,
+        { ...assertMin(9_900_000n), accounts: onWorthless },
+      ]),
+      fake,
+      AGENT,
+      EXPECTED,
+    );
+    expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/watched account/) });
   });
 
   it("rejects a program outside the list (say, one that drains the agent)", () => {
@@ -80,6 +116,7 @@ describe("verifyRecipeTransaction", () => {
       tx([snapshot, evil, assertMin(9_900_000n)]),
       build(),
       AGENT,
+      EXPECTED,
     );
     expect(result).toMatchObject({
       ok: false,
@@ -88,7 +125,12 @@ describe("verifyRecipeTransaction", () => {
   });
 
   it("rejects a lower minimum on-chain than the promised one", () => {
-    const result = verifyRecipeTransaction(tx([snapshot, middle, assertMin(1n)]), build(), AGENT);
+    const result = verifyRecipeTransaction(
+      tx([snapshot, middle, assertMin(1n)]),
+      build(),
+      AGENT,
+      EXPECTED,
+    );
     expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/minimum/) });
   });
 
@@ -97,6 +139,7 @@ describe("verifyRecipeTransaction", () => {
       tx([middle, assertMin(9_900_000n)], AGENT),
       build(1),
       AGENT,
+      EXPECTED,
     );
     expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/snapshot/) });
   });
@@ -107,6 +150,7 @@ describe("verifyRecipeTransaction", () => {
       tx([early, snapshot, assertMin(9_900_000n)]),
       build(2, 1),
       AGENT,
+      EXPECTED,
     );
     expect(result).toMatchObject({
       ok: false,
@@ -119,12 +163,13 @@ describe("verifyRecipeTransaction", () => {
       tx([snapshot, assertMin(9_900_000n), middle]),
       build(1),
       AGENT,
+      EXPECTED,
     );
     expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/last instruction/) });
   });
 
   it("rejects a transaction that someone else pays or co-signs", () => {
-    expect(verifyRecipeTransaction(tx(good, OTHER), build(), AGENT).ok).toBe(false);
+    expect(verifyRecipeTransaction(tx(good, OTHER), build(), AGENT, EXPECTED).ok).toBe(false);
     const cosigned: Instruction = {
       ...middle,
       accounts: [
@@ -139,12 +184,13 @@ describe("verifyRecipeTransaction", () => {
       tx([snapshot, cosigned, assertMin(9_900_000n)]),
       build(),
       AGENT,
+      EXPECTED,
     );
     expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/only signer/) });
   });
 
   it("rejects garbage", () => {
-    expect(verifyRecipeTransaction("AAAA", build(), AGENT).ok).toBe(false);
+    expect(verifyRecipeTransaction("AAAA", build(), AGENT, EXPECTED).ok).toBe(false);
   });
 
   it("rejects a second snapshot, which would reset the base after a theft", () => {
@@ -157,6 +203,7 @@ describe("verifyRecipeTransaction", () => {
       tx([snapshot, steal, snapshot, assertMin(9_900_000n)]),
       build(3),
       AGENT,
+      EXPECTED,
     );
     expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/guard must run/) });
   });
@@ -184,6 +231,7 @@ describe("verifyRecipeTransaction", () => {
         tx([snapshot, evil, assertMin(9_900_000n)]),
         build(),
         AGENT,
+        EXPECTED,
       );
       expect(result).toMatchObject({
         ok: false,
@@ -198,6 +246,7 @@ describe("verifyRecipeTransaction", () => {
       tx([snapshot, middle, close, assertMin(9_900_000n)]),
       build(3),
       AGENT,
+      EXPECTED,
     );
     expect(result).toEqual({ ok: true });
   });

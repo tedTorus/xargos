@@ -10,17 +10,19 @@ import {
   getTransactionDecoder,
   signTransaction,
 } from "@solana/kit";
+import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
 import { x402Client } from "@x402/core/client";
 import { wrapFetchWithPayment } from "@x402/fetch";
 import { toClientSvmSigner } from "@x402/svm";
 import { registerExactSvmScheme } from "@x402/svm/exact/client";
+import { GUARD_PROGRAM_ADDRESS } from "@xargos/guard-client";
 import {
   BuildResponse,
   DemoSetupStatus,
   PriceShockStatus,
   verifyRecipeTransaction,
 } from "@xargos/shared";
-import { explorerTx, RPC_URL } from "./orca/common";
+import { DEMO_USDC_MINT, explorerTx, RPC_URL } from "./orca/common";
 
 const API = process.env.API_URL ?? "http://localhost:8799";
 const CODE = process.env.DEMO_ACCESS_CODE;
@@ -93,7 +95,16 @@ console.log(
 if (!buildRes.ok) throw new Error(`build failed: ${await buildRes.text()}`);
 const build = BuildResponse.parse(await buildRes.json());
 console.log(at(), "minDelta", build.guard.minDelta, "expectedOut", build.quote.expectedOut);
-const check = verifyRecipeTransaction(build.transaction, build, agent.address);
+// The agent checks against what it knows, not against the response (OC-1, OC-2).
+const [watchedAccount] = await findAssociatedTokenPda({
+  owner: agent.address,
+  mint: DEMO_USDC_MINT,
+  tokenProgram: TOKEN_PROGRAM_ADDRESS,
+});
+const check = verifyRecipeTransaction(build.transaction, build, agent.address, {
+  guardProgramId: GUARD_PROGRAM_ADDRESS,
+  watchedAccount,
+});
 console.log(
   at(),
   "verify before signing:",
