@@ -23,4 +23,6 @@ pub enum GuardError {
     MissingSnapshot,
     #[msg("The transaction calls the guard snapshot more than once")]
     RepeatedSnapshot,
+    #[msg("The agent's wallet lost more lamports than max_lamports_spent")]
+    MaxLamportsSpentExceeded,
 }

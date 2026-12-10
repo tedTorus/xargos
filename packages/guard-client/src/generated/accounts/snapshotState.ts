@@ -15,23 +15,27 @@ export function getSnapshotStateDiscriminatorBytes(): ReadonlyUint8Array { retur
 export type SnapshotState = { discriminator: ReadonlyUint8Array; agent: Address; mint: Address; 
 /** Token account balance when `snapshot` last ran. */
 amount: bigint; 
+/** Lamports of the agent's wallet when `snapshot` last ran (G-04). */
+lamports: bigint; 
 /** Slot of that run: `assert_min_delta` only accepts the same slot (D7). */
 slot: bigint; bump: number;  };
 
 export type SnapshotStateArgs = { agent: Address; mint: Address; 
 /** Token account balance when `snapshot` last ran. */
 amount: number | bigint; 
+/** Lamports of the agent's wallet when `snapshot` last ran (G-04). */
+lamports: number | bigint; 
 /** Slot of that run: `assert_min_delta` only accepts the same slot (D7). */
 slot: number | bigint; bump: number;  };
 
 /** Gets the encoder for {@link SnapshotStateArgs} account data. */
 export function getSnapshotStateEncoder(): FixedSizeEncoder<SnapshotStateArgs> {
-    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['agent', getAddressEncoder()], ['mint', getAddressEncoder()], ['amount', getU64Encoder()], ['slot', getU64Encoder()], ['bump', getU8Encoder()]]), (value) => ({ ...value, discriminator: SNAPSHOT_STATE_DISCRIMINATOR }));
+    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['agent', getAddressEncoder()], ['mint', getAddressEncoder()], ['amount', getU64Encoder()], ['lamports', getU64Encoder()], ['slot', getU64Encoder()], ['bump', getU8Encoder()]]), (value) => ({ ...value, discriminator: SNAPSHOT_STATE_DISCRIMINATOR }));
 }
 
 /** Gets the decoder for {@link SnapshotState} account data. */
 export function getSnapshotStateDecoder(): FixedSizeDecoder<SnapshotState> {
-    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['agent', getAddressDecoder()], ['mint', getAddressDecoder()], ['amount', getU64Decoder()], ['slot', getU64Decoder()], ['bump', getU8Decoder()]]);
+    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['agent', getAddressDecoder()], ['mint', getAddressDecoder()], ['amount', getU64Decoder()], ['lamports', getU64Decoder()], ['slot', getU64Decoder()], ['bump', getU8Decoder()]]);
 }
 
 /** Gets the codec for {@link SnapshotState} account data. */
@@ -84,5 +88,5 @@ export async function fetchAllMaybeSnapshotState(
 }
 
 export function getSnapshotStateSize(): number {
-  return 89;
+  return 97;
 }

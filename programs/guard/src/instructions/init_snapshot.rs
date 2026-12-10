@@ -27,6 +27,7 @@ pub fn handle_init_snapshot(ctx: Context<InitSnapshot>) -> Result<()> {
     snapshot.agent = ctx.accounts.agent.key();
     snapshot.mint = ctx.accounts.mint.key();
     snapshot.amount = 0;
+    snapshot.lamports = 0;
     snapshot.slot = 0;
     snapshot.bump = ctx.bumps.snapshot;
     Ok(())

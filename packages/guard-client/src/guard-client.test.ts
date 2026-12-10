@@ -30,7 +30,7 @@ const discriminatorOf = (name: string) =>
 async function snapshotPda(): Promise<Address> {
   const [pda] = await getProgramDerivedAddress({
     programAddress: GUARD_PROGRAM_ADDRESS,
-    seeds: ["snap", getAddressEncoder().encode(AGENT), getAddressEncoder().encode(MINT)],
+    seeds: ["snap2", getAddressEncoder().encode(AGENT), getAddressEncoder().encode(MINT)],
   });
   return pda;
 }
@@ -58,21 +58,23 @@ describe("guard client", () => {
     expect(ix.accounts.map((a) => a.address)).toEqual([TOKEN_ACCOUNT, snapshot, AGENT]);
   });
 
-  it("builds assert_min_delta with minDelta as a little-endian u64", async () => {
+  it("builds assert_min_delta with minDelta and maxLamportsSpent as little-endian u64", async () => {
     const snapshot = await snapshotPda();
     const ix = getAssertMinDeltaInstruction({
       agentTokenAccount: TOKEN_ACCOUNT,
       snapshot,
       agent: agentSigner,
       minDelta: 9_950_000n,
+      maxLamportsSpent: 2_000_000n,
     });
 
     const data = Array.from(ix.data);
     expect(data.slice(0, 8)).toEqual(discriminatorOf("assert_min_delta"));
-    expect(data).toHaveLength(16);
-    expect(new DataView(new Uint8Array(data.slice(8)).buffer).getBigUint64(0, true)).toBe(
-      9_950_000n,
-    );
+    expect(data).toHaveLength(24);
+    const args = new DataView(new Uint8Array(data.slice(8)).buffer);
+    // minDelta stays at offset 8: the off-chain verifier reads it there.
+    expect(args.getBigUint64(0, true)).toBe(9_950_000n);
+    expect(args.getBigUint64(8, true)).toBe(2_000_000n);
     // The instructions sysvar is filled in by default: the guard reads it to find the snapshot.
     expect(ix.accounts.map((a) => a.address)).toEqual([
       TOKEN_ACCOUNT,
@@ -97,7 +99,7 @@ describe("guard client", () => {
 
   it("exposes the error codes of the program, in IDL order", () => {
     const codes = idl.errors.map((e) => e.code);
-    expect(codes).toEqual([6000, 6001, 6002, 6003, 6004, 6005, 6006, 6007, 6008, 6009]);
+    expect(codes).toEqual([6000, 6001, 6002, 6003, 6004, 6005, 6006, 6007, 6008, 6009, 6010]);
     expect(GUARD_ERROR__NOT_ASSOCIATED_TOKEN_ACCOUNT).toBe(6005);
     expect(GUARD_ERROR__MIN_DELTA_NOT_MET).toBe(6004); // the UI and the docs match on it
   });

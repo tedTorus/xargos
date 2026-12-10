@@ -15,5 +15,5 @@ mint: Address;
 
 export async function findSnapshotStatePda(seeds: SnapshotStateSeeds, config: { programAddress?: Address | undefined } = {}): Promise<ProgramDerivedAddress> {
   const { programAddress = '97YMLtF9e6tW3e2ynHASe4qCB2e8uGnyGh5AmJNkJmCm' as Address<'97YMLtF9e6tW3e2ynHASe4qCB2e8uGnyGh5AmJNkJmCm'> } = config;
-  return await getProgramDerivedAddress({ programAddress, seeds: [getBytesEncoder().encode(new Uint8Array([115, 110, 97, 112])), getAddressEncoder().encode(seeds.agent), getAddressEncoder().encode(seeds.mint)]});
+  return await getProgramDerivedAddress({ programAddress, seeds: [getBytesEncoder().encode(new Uint8Array([115, 110, 97, 112, 50])), getAddressEncoder().encode(seeds.agent), getAddressEncoder().encode(seeds.mint)]});
 }

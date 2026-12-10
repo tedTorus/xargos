@@ -177,3 +177,5 @@ Fixtures: los assets y la cotización salen del paso 0 (respuestas reales, `dry:
 ## Revert parseable
 
 `assert_min_delta` escribe `GUARD_FAIL received=<unidades> min=<unidades>` y devuelve el error `MinDeltaNotMet`. El front lo obtiene con `getTransaction(signature, { maxSupportedTransactionVersion: 0 })` → `meta.logMessages` y `meta.err` (`InstructionError: [índice, Custom(código)]`), y mapea el índice a `steps`.
+
+Desde #156 (D35), el mismo assert también recibe `max_lamports_spent`: si la wallet del agente perdió más SOL desde el snapshot, escribe `GUARD_SOL_FAIL spent=<lamports> max=<lamports>` y devuelve `MaxLamportsSpentExceeded` (6010). Se comprueba después del mínimo de USDC, así que un price shock sigue saliendo como `MinDeltaNotMet` (6004). `BuildResponse` todavía no lleva `maxLamportsSpent`: el campo y su comprobación en el verificador van en la PR de `packages/shared` (HAC-19).

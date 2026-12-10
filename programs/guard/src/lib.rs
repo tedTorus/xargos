@@ -21,7 +21,11 @@ pub mod guard {
         instructions::snapshot::handle_snapshot(ctx)
     }
 
-    pub fn assert_min_delta(ctx: Context<AssertMinDelta>, min_delta: u64) -> Result<()> {
-        instructions::assert_min_delta::handle_assert_min_delta(ctx, min_delta)
+    pub fn assert_min_delta(
+        ctx: Context<AssertMinDelta>,
+        min_delta: u64,
+        max_lamports_spent: u64,
+    ) -> Result<()> {
+        instructions::assert_min_delta::handle_assert_min_delta(ctx, min_delta, max_lamports_spent)
     }
 }

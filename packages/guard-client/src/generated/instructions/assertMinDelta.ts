@@ -17,16 +17,16 @@ export function getAssertMinDeltaDiscriminatorBytes(): ReadonlyUint8Array { retu
 export type AssertMinDeltaInstruction<TProgram extends string = typeof GUARD_PROGRAM_ADDRESS, TAccountAgentTokenAccount extends string | AccountMeta<string> = string, TAccountSnapshot extends string | AccountMeta<string> = string, TAccountAgent extends string | AccountMeta<string> = string, TAccountInstructions extends string | AccountMeta<string> = "Sysvar1nstructions1111111111111111111111111", TRemainingAccounts extends readonly AccountMeta<string>[] = []> =
 Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array> & InstructionWithAccounts<[TAccountAgentTokenAccount extends string ? ReadonlyAccount<TAccountAgentTokenAccount> : TAccountAgentTokenAccount, TAccountSnapshot extends string ? ReadonlyAccount<TAccountSnapshot> : TAccountSnapshot, TAccountAgent extends string ? ReadonlySignerAccount<TAccountAgent> & AccountSignerMeta<TAccountAgent> : TAccountAgent, TAccountInstructions extends string ? ReadonlyAccount<TAccountInstructions> : TAccountInstructions, ...TRemainingAccounts]>;
 
-export type AssertMinDeltaInstructionData = { discriminator: ReadonlyUint8Array; minDelta: bigint;  };
+export type AssertMinDeltaInstructionData = { discriminator: ReadonlyUint8Array; minDelta: bigint; maxLamportsSpent: bigint;  };
 
-export type AssertMinDeltaInstructionDataArgs = { minDelta: number | bigint;  };
+export type AssertMinDeltaInstructionDataArgs = { minDelta: number | bigint; maxLamportsSpent: number | bigint;  };
 
 export function getAssertMinDeltaInstructionDataEncoder(): FixedSizeEncoder<AssertMinDeltaInstructionDataArgs> {
-    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['minDelta', getU64Encoder()]]), (value) => ({ ...value, discriminator: ASSERT_MIN_DELTA_DISCRIMINATOR }));
+    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['minDelta', getU64Encoder()], ['maxLamportsSpent', getU64Encoder()]]), (value) => ({ ...value, discriminator: ASSERT_MIN_DELTA_DISCRIMINATOR }));
 }
 
 export function getAssertMinDeltaInstructionDataDecoder(): FixedSizeDecoder<AssertMinDeltaInstructionData> {
-    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['minDelta', getU64Decoder()]]);
+    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['minDelta', getU64Decoder()], ['maxLamportsSpent', getU64Decoder()]]);
 }
 
 export function getAssertMinDeltaInstructionDataCodec(): FixedSizeCodec<AssertMinDeltaInstructionDataArgs, AssertMinDeltaInstructionData> {
@@ -40,6 +40,7 @@ snapshot: Address<TAccountSnapshot>;
 agent: TransactionSigner<TAccountAgent>;
 instructions?: Address<TAccountInstructions>;
 minDelta: AssertMinDeltaInstructionDataArgs["minDelta"];
+maxLamportsSpent: AssertMinDeltaInstructionDataArgs["maxLamportsSpent"];
 }
 
 export function getAssertMinDeltaInstruction<TAccountAgentTokenAccount extends string, TAccountSnapshot extends string, TAccountAgent extends string, TAccountInstructions extends string, TProgramAddress extends Address = typeof GUARD_PROGRAM_ADDRESS>(input: AssertMinDeltaInput<TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent, TAccountInstructions>, config?: { programAddress?: TProgramAddress } ): AssertMinDeltaInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent, TAccountInstructions> {

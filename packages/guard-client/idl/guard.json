@@ -33,7 +33,8 @@
                   115,
                   110,
                   97,
-                  112
+                  112,
+                  50
                 ]
               },
               {
@@ -64,6 +65,10 @@
       "args": [
         {
           "name": "min_delta",
+          "type": "u64"
+        },
+        {
+          "name": "max_lamports_spent",
           "type": "u64"
         }
       ]
@@ -106,7 +111,8 @@
                   115,
                   110,
                   97,
-                  112
+                  112,
+                  50
                 ]
               },
               {
@@ -157,7 +163,8 @@
                   115,
                   110,
                   97,
-                  112
+                  112,
+                  50
                 ]
               },
               {
@@ -249,6 +256,11 @@
       "code": 6009,
       "name": "RepeatedSnapshot",
       "msg": "The transaction calls the guard snapshot more than once"
+    },
+    {
+      "code": 6010,
+      "name": "MaxLamportsSpentExceeded",
+      "msg": "The agent's wallet lost more lamports than max_lamports_spent"
     }
   ],
   "types": [
@@ -256,7 +268,7 @@
       "name": "Snapshot",
       "docs": [
         "Balance of the agent's token account at the start of the transaction.",
-        "PDA: [\"snap\", agent, mint]. Created once by the backend (D8)."
+        "PDA: [\"snap2\", agent, mint]. Created once by the backend (D8)."
       ],
       "type": {
         "kind": "struct",
@@ -273,6 +285,13 @@
             "name": "amount",
             "docs": [
               "Token account balance when `snapshot` last ran."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "lamports",
+            "docs": [
+              "Lamports of the agent's wallet when `snapshot` last ran (G-04)."
             ],
             "type": "u64"
           },

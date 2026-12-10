@@ -6,7 +6,7 @@ SAVE es un proyecto privado de Billy en Solana (Anchor + TypeScript) que opera c
 
 1. **Las semillas de una PDA salen del estado guardado, no de quien firma.**
    Pasó: se usaba `authority.key()` (la cuenta pasada en la llamada) en vez del valor guardado en la cuenta; cuando firmaba otra clave, la PDA se recalculaba mal.
-   En xARGOS: la PDA del snapshot es `["snap", agent, mint]`. `agent` debe ser el dueño **comprobado** de la cuenta de token, no cualquier cuenta que llegue en la instrucción.
+   En xARGOS: la PDA del snapshot es `["snap2", agent, mint]` (`snap` hasta D35). `agent` debe ser el dueño **comprobado** de la cuenta de token, no cualquier cuenta que llegue en la instrucción.
 
 2. **`cargo test` no recompila el programa.** Los tests (LiteSVM) cargan el `.so` compilado.
    En xARGOS: `anchor build` (regenera el IDL, del que sale el cliente Codama), después `bash scripts/build-guard.sh` (recompila los `.so` como sBPF v3, lo único que devnet deja desplegar; D34) y después `cargo test`. La CI lo hace en ese orden, así que los tests corren sobre el binario que se despliega.
