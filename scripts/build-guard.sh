@@ -8,8 +8,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Fijada: sin ella, cargo-build-sbf reutiliza las v1.52 que deja `anchor build` (sin v3) y falla
+# con E0463. v1.54 es la que compiló el guard desplegado el 10 dic (sha256 1791a6eaff9bca6b…).
+TOOLS="v1.54"
+
 for program in guard guard-cpi-probe; do
-  cargo-build-sbf --manifest-path "programs/$program/Cargo.toml" --arch v3
+  cargo-build-sbf --manifest-path "programs/$program/Cargo.toml" --arch v3 --tools-version "$TOOLS"
 done
 
 # e_flags de la cabecera ELF (offset 48): 3 = sBPF v3.
