@@ -56,18 +56,38 @@ function readU64(data: ArrayLike<number>, offset: number): bigint {
 export type RecipeCheck = { ok: true } | { ok: false; reason: string };
 
 /**
+ * What the agent knows without asking the backend. If these came from the response, a backend could
+ * point the guard at its own program (OC-1) or watch a worthless token (OC-2).
+ */
+export type ExpectedGuard = {
+  /** The deployed guard program. */
+  guardProgramId: string;
+  /** The agent's associated token account for the demo USDC mint, derived by the agent. */
+  watchedAccount: string;
+};
+
+/**
  * What an agent checks before signing, so it does not have to trust the service: the agent is the
- * only signer, only known programs run, the guard opens and closes the tx over the agent's token
- * account, and the minimum on-chain is the one in the response. It does NOT prove what happens to
- * the agent's other balances: simulate the tx and compare `watchAccounts` for that. It also
- * refuses the instructions a simulation cannot show, the ones that hand over control of an account.
+ * only signer, only known programs run, the guard (the deployed one) opens and closes the tx over
+ * the agent's own demo USDC account, and the minimum on-chain is the one in the response. It does
+ * NOT prove what happens to the agent's other balances: simulate the tx and compare
+ * `watchAccounts` for that. It also refuses the instructions a simulation cannot show, the ones
+ * that hand over control of an account.
  */
 export function verifyRecipeTransaction(
   transaction: string,
   build: Pick<BuildResponse, "guard">,
   agent: string,
+  expected: ExpectedGuard,
 ): RecipeCheck {
   const fail = (reason: string): RecipeCheck => ({ ok: false, reason });
+
+  if (build.guard.programId !== expected.guardProgramId) {
+    return fail("The guard program is not the deployed one");
+  }
+  if (build.guard.watchedAccount !== expected.watchedAccount) {
+    return fail("The watched account is not the agent's demo USDC account");
+  }
 
   let message: ReturnType<ReturnType<typeof getCompiledTransactionMessageDecoder>["decode"]>;
   try {

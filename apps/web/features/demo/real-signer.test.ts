@@ -8,6 +8,7 @@ import {
   TOKEN_PROGRAM,
   WSOL_MINT,
 } from "@/lib/solana/ata";
+import { DEMO_USDC_MINT, GUARD_PROGRAM_ID } from "@/lib/solana/guard";
 import type { SendRpc, WatchedAccounts } from "@/lib/solana/send";
 
 const signAndSend = vi.fn();
@@ -56,10 +57,14 @@ describe("createRealSigner", () => {
     );
   });
 
-  it("checks the transaction against the build before signing, for this agent", async () => {
+  // OC-1 y OC-2: el guard y la cuenta vigilada no salen de la respuesta del backend.
+  it("checks the transaction against the deployed guard and the agent's own demo USDC account", async () => {
     signAndSend.mockResolvedValue({ signature: "sig", err: null, logs: [] });
     await signer(run, signal);
-    expect(verify).toHaveBeenCalledWith(fixtureBuildResponse.transaction, run.build, run.agent);
+    expect(verify).toHaveBeenCalledWith(fixtureBuildResponse.transaction, run.build, run.agent, {
+      guardProgramId: GUARD_PROGRAM_ID,
+      watchedAccount: await associatedTokenAddress(run.agent, DEMO_USDC_MINT, TOKEN_PROGRAM),
+    });
   });
 
   it("refuses to sign a transaction that is not what the recipe promised", async () => {
@@ -79,14 +84,15 @@ describe("createRealSigner", () => {
     await signer({ ...run, build }, signal, { paymentMint: PAYMENT_MINT });
     const watch = watchedIn();
     const payment = await associatedTokenAddress(run.agent, PAYMENT_MINT, TOKEN_PROGRAM);
+    const demoUsdc = await associatedTokenAddress(run.agent, DEMO_USDC_MINT, TOKEN_PROGRAM);
     expect(watch.agent).toBe(run.agent);
-    expect(watch.watched).toBe(fixtureBuildResponse.guard.watchedAccount);
+    expect(watch.watched).toBe(demoUsdc);
     expect(watch.minDelta).toBe(BigInt(fixtureBuildResponse.guard.minDelta));
     expect(watch.payment).toBe(payment);
     expect([...watch.addresses].sort()).toEqual(
       [
         run.agent,
-        fixtureBuildResponse.guard.watchedAccount,
+        demoUsdc,
         await associatedTokenAddress(run.agent, WSOL_MINT, TOKEN_PROGRAM),
         await associatedTokenAddress(run.agent, run.position, TOKEN_2022_PROGRAM),
         payment,
