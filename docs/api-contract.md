@@ -46,6 +46,7 @@ type Guard = {
   mint: string; // USDC devnet de Circle
   watchedAccount: string; // ATA de USDC del agente (la que lee el guard y el front para el saldo), NO la wallet
   minDelta: string; // mínimo a RECIBIR, unidades base
+  maxLamportsSpent: string; // lamports que la wallet del agente puede PERDER entre snapshot y assert (D35)
   snapshotIndex: number;
   assertIndex: number;
 };
@@ -178,4 +179,4 @@ Fixtures: los assets y la cotización salen del paso 0 (respuestas reales, `dry:
 
 `assert_min_delta` escribe `GUARD_FAIL received=<unidades> min=<unidades>` y devuelve el error `MinDeltaNotMet`. El front lo obtiene con `getTransaction(signature, { maxSupportedTransactionVersion: 0 })` → `meta.logMessages` y `meta.err` (`InstructionError: [índice, Custom(código)]`), y mapea el índice a `steps`.
 
-Desde #156 (D35), el mismo assert también recibe `max_lamports_spent`: si la wallet del agente perdió más SOL desde el snapshot, escribe `GUARD_SOL_FAIL spent=<lamports> max=<lamports>` y devuelve `MaxLamportsSpentExceeded` (6010). Se comprueba después del mínimo de USDC, así que un price shock sigue saliendo como `MinDeltaNotMet` (6004). `BuildResponse` todavía no lleva `maxLamportsSpent`: el campo y su comprobación en el verificador van en la PR de `packages/shared` (HAC-19).
+Desde #156 (D35), el mismo assert también recibe `max_lamports_spent`: si la wallet del agente perdió más SOL desde el snapshot, escribe `GUARD_SOL_FAIL spent=<lamports> max=<lamports>` y devuelve `MaxLamportsSpentExceeded` (6010). Se comprueba después del mínimo de USDC, así que un price shock sigue saliendo como `MinDeltaNotMet` (6004). `guard.maxLamportsSpent` lleva ese mismo límite. El verificador exige que coincida con el del assert (bytes 16–24) y que no pase del máximo que el agente acepta, que pone el propio agente (en la web, `MAX_SOL_DROP_LAMPORTS`).

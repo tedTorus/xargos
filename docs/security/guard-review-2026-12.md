@@ -15,7 +15,7 @@ The guard does what it says when it runs as built: one `snapshot` at the start o
 | G-01 | Transaction binding | `assert_min_delta` accepts a snapshot from another transaction in the same slot      | high     | #154                                       |
 | G-02 | Re-snapshot         | Any instruction between snapshot and assert can call `snapshot` again and reset the base | high | #155                                       |
 | G-03 | Signer              | Neither instruction requires the agent to sign                                      | low      | fixed together with G-01 (#154)             |
-| G-04 | Scope               | The guard watches USDC only; the recipe can take SOL from the agent                 | medium   | fixed on-chain in #156 (D35); verifier: HAC-19 |
+| G-04 | Scope               | The guard watches USDC only; the recipe can take SOL from the agent                 | medium   | fixed in #156 (D35): on-chain and in the verifier |
 | G-05 | Upgrade authority   | One key on one laptop can replace the program; build is not verifiable              | medium   | #157 (before mainnet)                      |
 | G-06 | `init_snapshot`     | Anyone can create any agent's PDA; there is no close instruction                    | low      | accepted (reason below)                    |
 | G-07 | Token program       | Token-2022 accounts and mints are rejected                                          | info     | accepted (reason below)                    |
