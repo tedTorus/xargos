@@ -11,7 +11,9 @@ import {
   type SolanaRpcApi,
 } from "@solana/kit";
 import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
+import { getAssertMinDeltaInstructionDataDecoder } from "@xargos/guard-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_LAMPORTS_SPENT } from "../../quote/min-delta";
 import { createExitOrcaLpRecipe } from "./index";
 
 // The Orca SDK is the only part that needs the network: it is replaced by a fixed pool state, so
@@ -106,6 +108,16 @@ describe("createExitOrcaLpRecipe().build with a fixed pool", () => {
     for (const step of [built.steps[0], built.steps.at(-1)]) {
       expect(step?.instruction.accounts?.map((meta) => meta.address)).toContain(watched);
     }
+  });
+
+  it("bounds the SOL the agent's wallet can lose in the guard's assert (G-04)", async () => {
+    const built = await recipe.build({ agent: AGENT, position: POSITION });
+    const data = built.steps.at(-1)?.instruction.data;
+    if (!data) throw new Error("the assert has no data");
+    const args = getAssertMinDeltaInstructionDataDecoder().decode(data);
+    expect(args.minDelta).toBe(3_281_850n);
+    expect(args.maxLamportsSpent).toBe(MAX_LAMPORTS_SPENT);
+    expect(MAX_LAMPORTS_SPENT).toBe(2_000_000n);
   });
 
   it("swaps all the SOL the position returns, fees included", async () => {

@@ -131,6 +131,7 @@ describe("free rebuild with a buildId (D19)", () => {
                 snapshot: SNAPSHOT,
                 agent: AGENT_SIGNER,
                 minDelta: fixed?.minDelta ?? 9_900_000n,
+                maxLamportsSpent: 2_000_000n,
               },
               config,
             ),

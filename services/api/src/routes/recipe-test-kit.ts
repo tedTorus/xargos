@@ -103,6 +103,7 @@ const recipe = (build?: Recipe["build"]): Recipe => ({
               snapshot: SNAPSHOT,
               agent: AGENT_SIGNER,
               minDelta: 9_900_000n,
+              maxLamportsSpent: 2_000_000n,
             },
             config,
           ),

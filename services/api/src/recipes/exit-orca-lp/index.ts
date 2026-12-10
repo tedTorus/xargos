@@ -15,6 +15,7 @@ import {
 import {
   expectedOut,
   GUARD_SLIPPAGE_BPS,
+  MAX_LAMPORTS_SPENT,
   minDelta,
   STEP_SLIPPAGE_BPS,
 } from "../../quote/min-delta";
@@ -55,7 +56,7 @@ export function createExitOrcaLpRecipe(deps: ExitOrcaLpDeps): Recipe {
       // build and signing moves what the position pays out, and that must be caught by the guard.
       // Note: the swap spends `solOut` SOL from the agent's wallet after the wSOL account is closed. If
       // a shock makes the position return less SOL than estimated, the agent covers the difference
-      // from its own SOL, which the guard (it only watches the demo USDC) does not see.
+      // from its own SOL. The guard bounds that loss with MAX_LAMPORTS_SPENT (G-04, #156).
       const authority = createNoopSigner(agent); // the agent signs in its own wallet, never here
       const config = {
         authority,
@@ -143,7 +144,13 @@ export function createExitOrcaLpRecipe(deps: ExitOrcaLpDeps): Recipe {
         ),
         {
           instruction: getAssertMinDeltaInstruction(
-            { agentTokenAccount: watchedAccount, snapshot, agent: authority, minDelta: min },
+            {
+              agentTokenAccount: watchedAccount,
+              snapshot,
+              agent: authority,
+              minDelta: min,
+              maxLamportsSpent: MAX_LAMPORTS_SPENT,
+            },
             guardConfig,
           ),
           label: "Check the minimum demo USDC received",
