@@ -44,6 +44,7 @@ export const fixtureBuildResponse: BuildResponse = {
     mint: USDC,
     watchedAccount: AGENT_USDC_ATA,
     minDelta: "9950000",
+    maxLamportsSpent: "2000000",
     snapshotIndex: 2,
     assertIndex: 7,
   },

@@ -118,6 +118,8 @@ describe("createExitOrcaLpRecipe().build with a fixed pool", () => {
     expect(args.minDelta).toBe(3_281_850n);
     expect(args.maxLamportsSpent).toBe(MAX_LAMPORTS_SPENT);
     expect(MAX_LAMPORTS_SPENT).toBe(2_000_000n);
+    // The response promises the same limit, so the agent's verifier can compare it (#156).
+    expect(built.guard.maxLamportsSpent).toBe(MAX_LAMPORTS_SPENT.toString());
   });
 
   it("swaps all the SOL the position returns, fees included", async () => {

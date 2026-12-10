@@ -36,10 +36,16 @@ const snapshot: Instruction = {
   accounts,
   data: new Uint8Array([144, 236, 6, 133, 233, 160, 21, 94]),
 };
-const assertMin = (min: bigint, program: Address = GUARD): Instruction => ({
+const ASSERT = [250, 209, 147, 108, 157, 58, 206, 34];
+/** `assert_min_delta(min_delta, max_lamports_spent)`; with `maxSpent = null`, the old one (before #156). */
+const assertMin = (
+  min: bigint,
+  program: Address = GUARD,
+  maxSpent: bigint | null = 2_000_000n,
+): Instruction => ({
   programAddress: program,
   accounts,
-  data: new Uint8Array([250, 209, 147, 108, 157, 58, 206, 34, ...u64(min)]),
+  data: new Uint8Array([...ASSERT, ...u64(min), ...(maxSpent === null ? [] : u64(maxSpent))]),
 });
 const middle: Instruction = { programAddress: SYSTEM, accounts: [], data: new Uint8Array([2]) };
 
@@ -63,13 +69,17 @@ const build = (assertIndex = 2, snapshotIndex = 0) => ({
     mint: OTHER,
     watchedAccount: WATCHED,
     minDelta: "9900000",
+    maxLamportsSpent: "2000000",
     snapshotIndex,
     assertIndex,
   },
 });
 const good = [snapshot, middle, assertMin(9_900_000n)];
-/** What the agent knows without asking the backend: the deployed guard and its own USDC account. */
-const EXPECTED = { guardProgramId: GUARD, watchedAccount: WATCHED };
+/**
+ * What the agent knows without asking the backend: the deployed guard, its own USDC account and the
+ * most SOL it accepts losing.
+ */
+const EXPECTED = { guardProgramId: GUARD, watchedAccount: WATCHED, maxLamportsSpent: 2_000_000n };
 
 describe("verifyRecipeTransaction", () => {
   it("accepts the transaction the response describes", () => {
@@ -108,6 +118,58 @@ describe("verifyRecipeTransaction", () => {
       EXPECTED,
     );
     expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/watched account/) });
+  });
+
+  // G-04, #156: the guard also caps the SOL the agent's wallet loses. The cap must be the promised
+  // one, and the promise must not exceed what the agent itself accepts.
+  describe("the SOL limit of the assert", () => {
+    const withLimit = (limit: string) => ({
+      ...build(),
+      guard: { ...build().guard, maxLamportsSpent: limit },
+    });
+
+    it("accepts a limit below the agent's maximum", () => {
+      const result = verifyRecipeTransaction(
+        tx([snapshot, middle, assertMin(9_900_000n, GUARD, 1_000_000n)]),
+        withLimit("1000000"),
+        AGENT,
+        EXPECTED,
+      );
+      expect(result).toEqual({ ok: true });
+    });
+
+    it("rejects a limit on-chain that differs from the response", () => {
+      const result = verifyRecipeTransaction(
+        tx([snapshot, middle, assertMin(9_900_000n, GUARD, 5_000_000n)]),
+        build(),
+        AGENT,
+        EXPECTED,
+      );
+      expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/SOL limit/) });
+    });
+
+    it("rejects a promised limit above the agent's maximum, even if the transaction matches", () => {
+      const result = verifyRecipeTransaction(
+        tx([snapshot, middle, assertMin(9_900_000n, GUARD, 50_000_000n)]),
+        withLimit("50000000"),
+        AGENT,
+        EXPECTED,
+      );
+      expect(result).toMatchObject({
+        ok: false,
+        reason: expect.stringMatching(/more SOL than the agent accepts/),
+      });
+    });
+
+    it("rejects an assert without a limit, as the guard had before #156", () => {
+      const result = verifyRecipeTransaction(
+        tx([snapshot, middle, assertMin(9_900_000n, GUARD, null)]),
+        build(),
+        AGENT,
+        EXPECTED,
+      );
+      expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/SOL limit/) });
+    });
   });
 
   it("rejects a program outside the list (say, one that drains the agent)", () => {

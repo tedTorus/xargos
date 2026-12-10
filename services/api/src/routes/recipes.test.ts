@@ -148,6 +148,7 @@ describe("free rebuild with a buildId (D19)", () => {
           mint: MINT,
           watchedAccount: WATCHED,
           minDelta: String(fixed?.minDelta ?? 9_900_000n),
+          maxLamportsSpent: "2000000",
         },
       };
     };

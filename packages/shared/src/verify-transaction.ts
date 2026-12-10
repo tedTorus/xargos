@@ -67,13 +67,15 @@ export type ExpectedGuard = {
   guardProgramId: string;
   /** The agent's associated token account for the demo USDC mint, derived by the agent. */
   watchedAccount: string;
+  /** The most lamports the agent accepts losing from its wallet; the response may promise less (G-04). */
+  maxLamportsSpent: bigint;
 };
 
 /**
  * What an agent checks before signing, so it does not have to trust the service: the agent is the
  * only signer, only known programs run, the guard (the deployed one) opens and closes the tx over
- * the agent's own demo USDC account, and the minimum on-chain is the one in the response. It does
- * NOT prove what happens to the agent's other balances: simulate the tx and compare
+ * the agent's own demo USDC account, and the minimum and the SOL limit on-chain are the ones in the
+ * response, with the limit no higher than the agent accepts. It does NOT prove what happens to the agent's other balances: simulate the tx and compare
  * `watchAccounts` for that. It also refuses the instructions a simulation cannot show, the ones
  * that hand over control of an account.
  */
@@ -118,7 +120,8 @@ export function verifyRecipeTransaction(
     if (forbidden) return fail(`Forbidden instruction: ${forbidden}`);
   }
 
-  const { snapshotIndex, assertIndex, watchedAccount, minDelta, programId } = build.guard;
+  const { snapshotIndex, assertIndex, watchedAccount, minDelta, maxLamportsSpent, programId } =
+    build.guard;
   const watchedAt = (ix: (typeof instructions)[number], position: number) =>
     accounts[ix.accountIndices?.[position] ?? -1] === watchedAccount;
 
@@ -158,6 +161,13 @@ export function verifyRecipeTransaction(
   }
   if (readU64(assertion.data ?? [], 8) !== BigInt(minDelta)) {
     return fail("The minimum on-chain differs from the promised one");
+  }
+  // The SOL limit follows the minimum (offset 16). An old assert, without it, reads as -1.
+  if (BigInt(maxLamportsSpent) > expected.maxLamportsSpent) {
+    return fail("The response lets the recipe take more SOL than the agent accepts");
+  }
+  if (readU64(assertion.data ?? [], 16) !== BigInt(maxLamportsSpent)) {
+    return fail("The SOL limit on-chain differs from the promised one");
   }
   return { ok: true };
 }

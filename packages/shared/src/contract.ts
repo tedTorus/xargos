@@ -53,6 +53,8 @@ export const Guard = z.object({
   /** Cuenta de tokens (ATA) de USDC del agente: la que lee el guard y la que el front consulta para el saldo. NO es la wallet. */
   watchedAccount: Address,
   minDelta: BaseUnits,
+  /** Lamports que la wallet del agente puede perder entre el snapshot y el assert (D35, #156). */
+  maxLamportsSpent: BaseUnits,
   snapshotIndex: z.number().int().nonnegative(),
   assertIndex: z.number().int().nonnegative(),
 });

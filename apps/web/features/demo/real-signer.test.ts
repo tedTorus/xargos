@@ -8,6 +8,7 @@ import {
   TOKEN_PROGRAM,
   WSOL_MINT,
 } from "@/lib/solana/ata";
+import { MAX_SOL_DROP_LAMPORTS } from "@/lib/solana/check-accounts";
 import { DEMO_USDC_MINT, GUARD_PROGRAM_ID } from "@/lib/solana/guard";
 import type { SendRpc, WatchedAccounts } from "@/lib/solana/send";
 
@@ -57,13 +58,14 @@ describe("createRealSigner", () => {
     );
   });
 
-  // OC-1 y OC-2: el guard y la cuenta vigilada no salen de la respuesta del backend.
-  it("checks the transaction against the deployed guard and the agent's own demo USDC account", async () => {
+  // OC-1, OC-2 y G-04: el guard, la cuenta vigilada y el máximo de SOL no salen de la respuesta.
+  it("checks the transaction against the deployed guard, the agent's own demo USDC account and its SOL margin", async () => {
     signAndSend.mockResolvedValue({ signature: "sig", err: null, logs: [] });
     await signer(run, signal);
     expect(verify).toHaveBeenCalledWith(fixtureBuildResponse.transaction, run.build, run.agent, {
       guardProgramId: GUARD_PROGRAM_ID,
       watchedAccount: await associatedTokenAddress(run.agent, DEMO_USDC_MINT, TOKEN_PROGRAM),
+      maxLamportsSpent: MAX_SOL_DROP_LAMPORTS,
     });
   });
 

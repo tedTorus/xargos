@@ -22,6 +22,7 @@ import {
   PriceShockStatus,
   verifyRecipeTransaction,
 } from "@xargos/shared";
+import { MAX_LAMPORTS_SPENT } from "../quote/min-delta";
 import { DEMO_USDC_MINT, explorerTx, RPC_URL } from "./orca/common";
 
 const API = process.env.API_URL ?? "http://localhost:8799";
@@ -104,6 +105,7 @@ const [watchedAccount] = await findAssociatedTokenPda({
 const check = verifyRecipeTransaction(build.transaction, build, agent.address, {
   guardProgramId: GUARD_PROGRAM_ADDRESS,
   watchedAccount,
+  maxLamportsSpent: MAX_LAMPORTS_SPENT,
 });
 console.log(
   at(),

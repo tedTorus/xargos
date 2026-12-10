@@ -175,6 +175,7 @@ export function createExitOrcaLpRecipe(deps: ExitOrcaLpDeps): Recipe {
           mint: deps.usdcMint,
           watchedAccount,
           minDelta: min.toString(),
+          maxLamportsSpent: MAX_LAMPORTS_SPENT.toString(),
         },
       };
     },

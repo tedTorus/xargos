@@ -111,7 +111,13 @@ const recipe = (build?: Recipe["build"]): Recipe => ({
         ),
       ],
       quote: { tokenOut: MINT, expectedOut: "10000000", slippageBps: 100 },
-      guard: { programId: GUARD, mint: MINT, watchedAccount: WATCHED, minDelta: "9900000" },
+      guard: {
+        programId: GUARD,
+        mint: MINT,
+        watchedAccount: WATCHED,
+        minDelta: "9900000",
+        maxLamportsSpent: "2000000",
+      },
     })),
 });
 
