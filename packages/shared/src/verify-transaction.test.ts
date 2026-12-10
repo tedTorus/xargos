@@ -213,6 +213,9 @@ describe("verifyRecipeTransaction", () => {
   it.each([
     ["System Assign", SYSTEM, [1, 0, 0, 0]],
     ["System AssignWithSeed", SYSTEM, [10, 0, 0, 0]],
+    // OC-3: a wallet with data can no longer pay fees or send SOL, so its SOL is locked.
+    ["System Allocate", SYSTEM, [8, 0, 0, 0]],
+    ["System AllocateWithSeed", SYSTEM, [9, 0, 0, 0]],
     ["Token Approve", TOKEN, [4]],
     ["Token SetAuthority", TOKEN, [6]],
     ["Token ApproveChecked", TOKEN, [13]],
@@ -220,7 +223,7 @@ describe("verifyRecipeTransaction", () => {
     ["Token-2022 SetAuthority", TOKEN_2022, [6]],
     ["Token-2022 ApproveChecked", TOKEN_2022, [13]],
   ] as const)(
-    "rejects %s, which gives an account away without moving a balance",
+    "rejects %s, which takes an account from the agent without moving a balance",
     (_n, program, data) => {
       const evil: Instruction = {
         programAddress: program,

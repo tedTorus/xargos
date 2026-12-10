@@ -24,9 +24,12 @@ const TOKEN_PROGRAMS = new Set<string>([
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
   "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
 ]);
-// These move no balance, so a simulation does not show them, but they hand over the account.
+// These move no balance, so a simulation does not show them, but they hand over the account or,
+// for Allocate, leave the wallet with data: it can no longer pay fees or send SOL (OC-3).
 const SYSTEM_FORBIDDEN = new Map([
   [1, "Assign"],
+  [8, "Allocate"],
+  [9, "AllocateWithSeed"],
   [10, "AssignWithSeed"],
 ]);
 const TOKEN_FORBIDDEN = new Map([
