@@ -32,6 +32,12 @@ pub fn handle_assert_min_delta(ctx: Context<AssertMinDelta>, min_delta: u64) -> 
         GuardError::StaleSnapshot
     );
 
+    let spent_lamports = snapshot.lamports.saturating_sub(ctx.accounts.agent.lamports());
+    if spent_lamports > max_lamports_spent {
+        msg!("GUARD_FAIL spent={} max={}", spent_lamports, max_lamports_spent);
+        return err!(GuardError::MaxLamportsSpentExceeded);
+    }
+
     // A balance that went down counts as nothing received, so the assert fails without a panic.
     let received = ctx
         .accounts
