@@ -126,6 +126,18 @@ describe("createRealSigner", () => {
     expect(outcome.failure.guard).not.toBeNull();
   });
 
+  // OC-7: el log GUARD_FAIL solo cuenta si el assert falló con MinDeltaNotMet (6004).
+  it("reports no guard figures when the assert failed with another error", async () => {
+    signAndSend.mockResolvedValue({
+      signature: "sig",
+      err: { InstructionError: [assertIndex, { Custom: 6002 }] },
+      logs: fixtureGuardFailLogs,
+    });
+    const outcome = await signer(run, signal);
+    if (outcome.outcome !== "reverted") throw new Error("expected a revert");
+    expect(outcome.failure).toEqual({ instructionIndex: assertIndex, guard: null });
+  });
+
   it("reports another step without guard figures", async () => {
     signAndSend.mockResolvedValue({
       signature: "sig",
