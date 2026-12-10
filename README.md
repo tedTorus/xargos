@@ -44,8 +44,8 @@ All on **devnet**, except the Aurora funding row (mainnet). Evidence is a transa
 
 `programs/guard` (Anchor) has no custody and only reads token balances:
 
-- `snapshot` stores the agent's USDC balance and the slot in a PDA.
-- `assert_min_delta(min_delta)` requires the same slot, computes `received = balance − snapshot` and, below `min_delta`, logs `GUARD_FAIL received=… min=…` and fails with `MinDeltaNotMet`.
+- `snapshot` stores the agent's USDC balance, its wallet's lamports and the slot in a PDA.
+- `assert_min_delta(min_delta)` requires the same slot, computes `received = balance − snapshot` and, below `min_delta`, logs `GUARD_FAIL received=… min=…` and fails with `MinDeltaNotMet`. It also takes `max_lamports_spent`: if the agent's wallet lost more SOL than that since the snapshot, it logs `GUARD_SOL_FAIL spent=… max=…` and fails with `MaxLamportsSpentExceeded`.
 - Both check the owner, the mint and that the account is the agent's associated token account.
 
 Why it is built this way: [docs/decisions.md](docs/decisions.md) (D5–D8).
