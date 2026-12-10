@@ -56,6 +56,8 @@ jobs:
               - 'Anchor.toml'
               - 'Cargo.toml'
               - 'Cargo.lock'
+              - 'scripts/build-guard.sh'
+              - '.github/workflows/ci.yml'
 
   secrets:
     runs-on: ubuntu-latest
@@ -115,6 +117,9 @@ jobs:
           diff <(jq 'del(.address)' target/idl/guard.json) <(jq 'del(.address)' packages/guard-client/idl/guard.json)
           # The build rewrites declare_id! in lib.rs, so read the committed file.
           git show HEAD:programs/guard/src/lib.rs | grep -qF "declare_id!(\"$(jq -r .address packages/guard-client/idl/guard.json)\")"
+      # Recompila los .so como sBPF v3, lo único que devnet deja desplegar (D34): los tests corren
+      # sobre el mismo binario que se despliega.
+      - run: bash scripts/build-guard.sh
       - run: cargo test -p guard # tests LiteSVM sobre target/deploy/guard.so
 
   ci-ok:
