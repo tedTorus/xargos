@@ -26,10 +26,17 @@ Cada test manda la receta entera en una tx (`snapshot`, pasos, `assert_min_delta
 
 ## Build y despliegue
 
-- `anchor build` **antes** de `cargo test` (los tests cargan el `.so`; también regenera el IDL para Codama).
-- `programs/guard-cpi-probe` es solo para tests y **no se despliega**: desplegar siempre con `anchor deploy --program-name guard`. Su `declare_id!` sale de `target/deploy/guard_cpi_probe-keypair.json` (solo en el ordenador de Billy, como la del guard); sin esa clave, `anchor build --ignore-keys`, como en CI. Los tests cargan el `.so` en la dirección del `declare_id!`, así que la clave no hace falta para probar.
-- Despliegue solo con `Anchor.toml` (`cluster = "devnet"`, `wallet` en `~/.config/xargos/`). Nunca con la config global de Solana.
-- **Upgrade authority: `~/.config/xargos/deployer-keypair.json`** (`2LG4z3q6FxfCcBrJEnG6NwUa5U2wcRo5EwUnsRpkbZ2X`, desde el 1 nov; D32). Vive solo en el ordenador de Billy, nunca en un servidor. `Anchor.toml` la usa como `wallet`: para actualizar el programa, esa clave necesita SOL de devnet (el buffer del `.so` cuesta ~1–2 SOL y se recupera al cerrar).
+- Build en dos pasos, **antes** de `cargo test` (los tests cargan el `.so`): `anchor build` (regenera el IDL para Codama) y después `bash scripts/build-guard.sh`, que recompila los `.so` como **sBPF v3** (D34). Devnet ya no deja desplegar v0, v1 ni v2 (SIMD-0500), y `anchor build` no sabe compilar v3: Anchor CLI 1.0.1 fija `--tools-version v1.52`.
+- `programs/guard-cpi-probe` es solo para tests y **no se despliega**. Su `declare_id!` sale de `target/deploy/guard_cpi_probe-keypair.json` (solo en el ordenador de Billy, como la del guard); sin esa clave, `anchor build --ignore-keys`, como en CI. Los tests cargan el `.so` en la dirección del `declare_id!`, así que la clave no hace falta para probar.
+- **Actualizar el guard en devnet** (no `anchor deploy`: usa `target/deploy/guard-keypair.json`, que en este ordenador no es la clave de `97YM…`, y crearía otro programa):
+  ```
+  solana program deploy target/deploy/guard.so --program-id 97YMLtF9e6tW3e2ynHASe4qCB2e8uGnyGh5AmJNkJmCm \
+    --upgrade-authority ~/.config/xargos/deployer-keypair.json --keypair ~/.config/xargos/deployer-keypair.json \
+    --url <RPC de devnet> --buffer <keypair de buffer> --with-compute-unit-price 10000
+  ```
+  Con el RPC público las escrituras suelen fallar por límite de peticiones (429): mejor el `RPC_URL` del `.env`. `--buffer` con una keypair fija deja reanudar sin abrir buffers nuevos. Si algo falla, `solana program close --buffers` devuelve el SOL. Después, comprobar que la cuenta `ProgramData` contiene el mismo `guard.so` byte a byte.
+- Nunca con la config global de Solana: siempre `--url` y `--keypair` explícitos.
+- **Upgrade authority: `~/.config/xargos/deployer-keypair.json`** (`2LG4z3q6FxfCcBrJEnG6NwUa5U2wcRo5EwUnsRpkbZ2X`, desde el 1 nov; D32). Vive solo en el ordenador de Billy, nunca en un servidor. `Anchor.toml` la usa como `wallet`: para actualizar el programa, esa clave necesita SOL de devnet (el buffer del `.so` cuesta ~0,5 SOL y se recupera al cerrar; ampliar `ProgramData` si el `.so` crece cuesta poco más).
 - La clave `facilitator` vive en el servidor (Render): paga las comisiones de x402, fondea a los agentes y paga la PDA del snapshot (D8). No tiene ninguna autoridad sobre el guard. Ninguna de las dos se lee ni se imprime.
 - La clave del program ID se genera en `target/deploy/guard-keypair.json` (ignorada por git): copiarla a `~/.config/xargos/` antes de limpiar `target/`.
 - No importar crates de Orca ni hacer CPI a otros programas.

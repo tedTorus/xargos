@@ -1,5 +1,6 @@
 //! LiteSVM tests for the guard. They load `target/deploy/guard.so` and
-//! `target/deploy/guard_cpi_probe.so`, so run `anchor build` first.
+//! `target/deploy/guard_cpi_probe.so`, so run `anchor build` and then
+//! `bash scripts/build-guard.sh` first: the script builds them as sBPF v3, the binary we deploy (D34).
 
 use anchor_lang::{
     error::ErrorCode as AnchorError,
@@ -218,9 +219,9 @@ fn setup() -> Env {
     let mut svm = LiteSVM::new();
     let deploy = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/deploy");
     svm.add_program_from_file(guard::ID, format!("{deploy}/guard.so"))
-        .expect("run `anchor build` before `cargo test`");
+        .expect("run `anchor build` and `bash scripts/build-guard.sh` before `cargo test`");
     svm.add_program_from_file(guard_cpi_probe::ID, format!("{deploy}/guard_cpi_probe.so"))
-        .expect("run `anchor build` before `cargo test`");
+        .expect("run `anchor build` and `bash scripts/build-guard.sh` before `cargo test`");
 
     let payer = Keypair::new();
     svm.airdrop(&payer.pubkey(), 10_000_000_000).unwrap();

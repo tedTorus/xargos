@@ -9,7 +9,7 @@ SAVE es un proyecto privado de Billy en Solana (Anchor + TypeScript) que opera c
    En xARGOS: la PDA del snapshot es `["snap2", agent, mint]` (`snap` hasta D35). `agent` debe ser el dueño **comprobado** de la cuenta de token, no cualquier cuenta que llegue en la instrucción.
 
 2. **`cargo test` no recompila el programa.** Los tests (LiteSVM) cargan el `.so` compilado.
-   En xARGOS: `anchor build` antes de `cargo test` (también regenera el IDL, del que sale el cliente Codama). La CI ya lo hace en ese orden.
+   En xARGOS: `anchor build` (regenera el IDL, del que sale el cliente Codama), después `bash scripts/build-guard.sh` (recompila los `.so` como sBPF v3, lo único que devnet deja desplegar; D34) y después `cargo test`. La CI lo hace en ese orden, así que los tests corren sobre el binario que se despliega.
 
 3. **Las restricciones de acceso se revisan de una en una.** Una restricción (`has_one`) bloqueaba un caso válido por su cuenta, aparte del bug de las semillas.
    En xARGOS: un test por cada restricción del guard (owner, mint, slot, delta).
