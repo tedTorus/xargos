@@ -124,6 +124,17 @@ describe("checkAgentAccounts", () => {
     expect(check({ ...done, [AGENT]: wallet(40_000_000n, THIEF) })).toMatch(/wallet/);
   });
 
+  // OC-3, #151: Allocate da datos a la wallet sin mover saldo ni dueño. Con datos ya no paga
+  // comisiones ni envía SOL (confirmado con LiteSVM): el SOL queda bloqueado.
+  it.each([
+    ["one byte of data (System Allocate)", ["AA==", "base64"]],
+    ["parsed data, such as a nonce account", { parsed: { type: "initialized" }, program: "nonce" }],
+    ["data in a shape it does not know", undefined],
+  ])("refuses leaving the wallet with %s", (_name, data) => {
+    const now = { ...wallet(40_000_000n + RENT - 5_000n), data };
+    expect(check({ ...done, [AGENT]: now })).toMatch(/wallet/);
+  });
+
   it("refuses emptying the wallet", () => {
     expect(check({ ...done, [AGENT]: null })).toMatch(/wallet/);
   });

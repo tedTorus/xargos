@@ -41,9 +41,17 @@ function amountOf(state: AccountState | null | undefined): bigint {
 }
 
 /**
+ * Una wallet sin datos llega como `["", "base64"]` (comprobado en devnet). Cualquier otra cosa
+ * cuenta como datos: con ellos ya no paga comisiones ni envía SOL (OC-3, #151).
+ */
+function hasData({ data }: AccountState): boolean {
+  return !(Array.isArray(data) && data[0] === "");
+}
+
+/**
  * Compara las cuentas del agente antes y después de simular la tx. El guard solo vigila el USDC
  * demo: esto para lo que el guard no ve, como dar el control de una cuenta (Assign, Approve,
- * SetAuthority, que no mueven saldo) o sacar SOL de la wallet. Devuelve qué haría la tx, para
+ * SetAuthority, que no mueven saldo), dar datos a la wallet (Allocate) o sacar SOL de la wallet. Devuelve qué haría la tx, para
  * "The transaction would …", o null si solo hace lo que la receta necesita.
  */
 export function checkAgentAccounts({
@@ -72,6 +80,7 @@ export function checkAgentAccounts({
     if (address === agent) {
       if (!now || now.lamports === 0n) return "empty the agent's wallet";
       if (now.owner !== SYSTEM_PROGRAM) return "hand the agent's wallet to another program";
+      if (hasData(now)) return "lock the SOL in the agent's wallet by giving it data";
       continue;
     }
 
