@@ -1,4 +1,10 @@
-import { address, type Instruction, type Rpc, type SolanaRpcApi } from "@solana/kit";
+import {
+  address,
+  createNoopSigner,
+  type Instruction,
+  type Rpc,
+  type SolanaRpcApi,
+} from "@solana/kit";
 import { getAssertMinDeltaInstruction, getSnapshotInstruction } from "@xargos/guard-client";
 import { BuildResponse } from "@xargos/shared";
 import { describe, expect, it } from "vitest";
@@ -11,6 +17,7 @@ import {
 } from "./build-transaction";
 
 const AGENT = address("Vote111111111111111111111111111111111111111");
+const AGENT_SIGNER = createNoopSigner(AGENT);
 const WATCHED = address("SysvarC1ock11111111111111111111111111111111");
 const SNAPSHOT = address("SysvarRent111111111111111111111111111111111");
 const MINT = address("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
@@ -45,13 +52,21 @@ function recipe(middle: RecipeStep[] = []): Recipe {
     build: async () => ({
       steps: [
         guardStep(
-          getSnapshotInstruction({ agentTokenAccount: WATCHED, snapshot: SNAPSHOT }, config),
+          getSnapshotInstruction(
+            { agentTokenAccount: WATCHED, snapshot: SNAPSHOT, agent: AGENT_SIGNER },
+            config,
+          ),
           "Record",
         ),
         ...middle,
         guardStep(
           getAssertMinDeltaInstruction(
-            { agentTokenAccount: WATCHED, snapshot: SNAPSHOT, minDelta: 9_900_000n },
+            {
+              agentTokenAccount: WATCHED,
+              snapshot: SNAPSHOT,
+              agent: AGENT_SIGNER,
+              minDelta: 9_900_000n,
+            },
             config,
           ),
           "Check",

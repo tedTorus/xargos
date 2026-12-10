@@ -1,4 +1,10 @@
-import { address, type Instruction, type Rpc, type SolanaRpcApi } from "@solana/kit";
+import {
+  address,
+  createNoopSigner,
+  type Instruction,
+  type Rpc,
+  type SolanaRpcApi,
+} from "@solana/kit";
 import type { FacilitatorClient } from "@x402/core/server";
 import { SOLANA_DEVNET_CAIP2 } from "@x402/svm";
 import { getAssertMinDeltaInstruction, getSnapshotInstruction } from "@xargos/guard-client";
@@ -11,6 +17,8 @@ const PAYER = "A3zwodWASq2rCTSwjiRvzrRMNKLEP7bMwC3azd4X5nDj";
 const PAY_TO = "3NxLt5rLgsT46ngFjUj2VQhsfhu1miEmARUTS8gN1MYw";
 const FEE_PAYER = "3qybJ9ApEBWun7xvbnrVJ6NfDpvRGTBbppfxaFENe6SC";
 export const AGENT = "Vote111111111111111111111111111111111111111";
+/** The agent as the guard instructions need it: it signs both (G-03). */
+export const AGENT_SIGNER = createNoopSigner(address(AGENT));
 export const MINT = address("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
 export const WATCHED = address("SysvarC1ock11111111111111111111111111111111");
 export const SNAPSHOT = address("SysvarRent111111111111111111111111111111111");
@@ -82,12 +90,20 @@ const recipe = (build?: Recipe["build"]): Recipe => ({
     (async () => ({
       steps: [
         step(
-          getSnapshotInstruction({ agentTokenAccount: WATCHED, snapshot: SNAPSHOT }, config),
+          getSnapshotInstruction(
+            { agentTokenAccount: WATCHED, snapshot: SNAPSHOT, agent: AGENT_SIGNER },
+            config,
+          ),
           "Record",
         ),
         step(
           getAssertMinDeltaInstruction(
-            { agentTokenAccount: WATCHED, snapshot: SNAPSHOT, minDelta: 9_900_000n },
+            {
+              agentTokenAccount: WATCHED,
+              snapshot: SNAPSHOT,
+              agent: AGENT_SIGNER,
+              minDelta: 9_900_000n,
+            },
             config,
           ),
           "Check",

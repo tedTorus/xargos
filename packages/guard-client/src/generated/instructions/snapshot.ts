@@ -6,7 +6,7 @@
  * @see https://github.com/codama-idl/codama
  */
 
-import { combineCodec, fixDecoderSize, fixEncoderSize, getBytesDecoder, getBytesEncoder, getStructDecoder, getStructEncoder, SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, SolanaError, transformEncoder, type AccountMeta, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type Instruction, type InstructionWithAccounts, type InstructionWithData, type ReadonlyAccount, type ReadonlyUint8Array, type WritableAccount } from '@solana/kit';
+import { combineCodec, fixDecoderSize, fixEncoderSize, getBytesDecoder, getBytesEncoder, getStructDecoder, getStructEncoder, SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, SolanaError, transformEncoder, type AccountMeta, type AccountSignerMeta, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type Instruction, type InstructionWithAccounts, type InstructionWithData, type ReadonlyAccount, type ReadonlySignerAccount, type ReadonlyUint8Array, type TransactionSigner, type WritableAccount } from '@solana/kit';
 import { getAccountMetaFactory, type ResolvedInstructionAccount } from '@solana/program-client-core';
 import { GUARD_PROGRAM_ADDRESS } from '../programs';
 
@@ -14,8 +14,8 @@ export const SNAPSHOT_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([144, 2
 
 export function getSnapshotDiscriminatorBytes(): ReadonlyUint8Array { return fixEncoderSize(getBytesEncoder(), 8).encode(SNAPSHOT_DISCRIMINATOR); }
 
-export type SnapshotInstruction<TProgram extends string = typeof GUARD_PROGRAM_ADDRESS, TAccountAgentTokenAccount extends string | AccountMeta<string> = string, TAccountSnapshot extends string | AccountMeta<string> = string, TRemainingAccounts extends readonly AccountMeta<string>[] = []> =
-Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array> & InstructionWithAccounts<[TAccountAgentTokenAccount extends string ? ReadonlyAccount<TAccountAgentTokenAccount> : TAccountAgentTokenAccount, TAccountSnapshot extends string ? WritableAccount<TAccountSnapshot> : TAccountSnapshot, ...TRemainingAccounts]>;
+export type SnapshotInstruction<TProgram extends string = typeof GUARD_PROGRAM_ADDRESS, TAccountAgentTokenAccount extends string | AccountMeta<string> = string, TAccountSnapshot extends string | AccountMeta<string> = string, TAccountAgent extends string | AccountMeta<string> = string, TRemainingAccounts extends readonly AccountMeta<string>[] = []> =
+Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array> & InstructionWithAccounts<[TAccountAgentTokenAccount extends string ? ReadonlyAccount<TAccountAgentTokenAccount> : TAccountAgentTokenAccount, TAccountSnapshot extends string ? WritableAccount<TAccountSnapshot> : TAccountSnapshot, TAccountAgent extends string ? ReadonlySignerAccount<TAccountAgent> & AccountSignerMeta<TAccountAgent> : TAccountAgent, ...TRemainingAccounts]>;
 
 export type SnapshotInstructionData = { discriminator: ReadonlyUint8Array;  };
 
@@ -33,25 +33,27 @@ export function getSnapshotInstructionDataCodec(): FixedSizeCodec<SnapshotInstru
     return combineCodec(getSnapshotInstructionDataEncoder(), getSnapshotInstructionDataDecoder());
 }
 
-export type SnapshotInput<TAccountAgentTokenAccount extends string = string, TAccountSnapshot extends string = string> =  {
+export type SnapshotInput<TAccountAgentTokenAccount extends string = string, TAccountSnapshot extends string = string, TAccountAgent extends string = string> =  {
   agentTokenAccount: Address<TAccountAgentTokenAccount>;
 /** Seeds come from the stored agent and mint, not from whoever calls (lesson 1). */
 snapshot: Address<TAccountSnapshot>;
+/** Only the agent can set its own base (G-03). */
+agent: TransactionSigner<TAccountAgent>;
 }
 
-export function getSnapshotInstruction<TAccountAgentTokenAccount extends string, TAccountSnapshot extends string, TProgramAddress extends Address = typeof GUARD_PROGRAM_ADDRESS>(input: SnapshotInput<TAccountAgentTokenAccount, TAccountSnapshot>, config?: { programAddress?: TProgramAddress } ): SnapshotInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot> {
+export function getSnapshotInstruction<TAccountAgentTokenAccount extends string, TAccountSnapshot extends string, TAccountAgent extends string, TProgramAddress extends Address = typeof GUARD_PROGRAM_ADDRESS>(input: SnapshotInput<TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent>, config?: { programAddress?: TProgramAddress } ): SnapshotInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent> {
   // Program address.
 const programAddress = config?.programAddress ?? GUARD_PROGRAM_ADDRESS;
 
  // Original accounts.
-const originalAccounts = { agentTokenAccount: { value: input.agentTokenAccount ?? null, isWritable: false }, snapshot: { value: input.snapshot ?? null, isWritable: true } }
+const originalAccounts = { agentTokenAccount: { value: input.agentTokenAccount ?? null, isWritable: false }, snapshot: { value: input.snapshot ?? null, isWritable: true }, agent: { value: input.agent ?? null, isWritable: false } }
 const accounts = originalAccounts as Record<keyof typeof originalAccounts, ResolvedInstructionAccount>;
 
 
 
 
 const getAccountMeta = getAccountMetaFactory(programAddress, 'programId');
-return Object.freeze({ accounts: [getAccountMeta("agentTokenAccount", accounts.agentTokenAccount), getAccountMeta("snapshot", accounts.snapshot)], data: getSnapshotInstructionDataEncoder().encode({}), programAddress } as SnapshotInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot>);
+return Object.freeze({ accounts: [getAccountMeta("agentTokenAccount", accounts.agentTokenAccount), getAccountMeta("snapshot", accounts.snapshot), getAccountMeta("agent", accounts.agent)], data: getSnapshotInstructionDataEncoder().encode({}), programAddress } as SnapshotInstruction<TProgramAddress, TAccountAgentTokenAccount, TAccountSnapshot, TAccountAgent>);
 }
 
 export type ParsedSnapshotInstruction<TProgram extends string = typeof GUARD_PROGRAM_ADDRESS, TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[]> = { programAddress: Address<TProgram>;
@@ -59,12 +61,14 @@ accounts: {
 agentTokenAccount: TAccountMetas[0];
 /** Seeds come from the stored agent and mint, not from whoever calls (lesson 1). */
 snapshot: TAccountMetas[1];
+/** Only the agent can set its own base (G-03). */
+agent: TAccountMetas[2];
 };
 data: SnapshotInstructionData; };
 
 export function parseSnapshotInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>): ParsedSnapshotInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 2) {
-  throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, { actualAccountMetas: instruction.accounts.length, expectedAccountMetas: 2 });
+  if (instruction.accounts.length < 3) {
+  throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, { actualAccountMetas: instruction.accounts.length, expectedAccountMetas: 3 });
 }
 let accountIndex = 0;
 const getNextAccount = () => {
@@ -72,5 +76,5 @@ const getNextAccount = () => {
   accountIndex += 1;
   return accountMeta;
 }
-  return { programAddress: instruction.programAddress, accounts: { agentTokenAccount: getNextAccount(), snapshot: getNextAccount() }, data: getSnapshotInstructionDataDecoder().decode(instruction.data) };
+  return { programAddress: instruction.programAddress, accounts: { agentTokenAccount: getNextAccount(), snapshot: getNextAccount(), agent: getNextAccount() }, data: getSnapshotInstructionDataDecoder().decode(instruction.data) };
 }

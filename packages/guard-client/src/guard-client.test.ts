@@ -1,8 +1,15 @@
-import { type Address, address, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
+import {
+  type Address,
+  address,
+  createNoopSigner,
+  getAddressEncoder,
+  getProgramDerivedAddress,
+} from "@solana/kit";
 import { describe, expect, it } from "vitest";
 import idl from "../idl/guard.json";
 import {
   findSnapshotStatePda,
+  GUARD_ERROR__MIN_DELTA_NOT_MET,
   GUARD_ERROR__NOT_ASSOCIATED_TOKEN_ACCOUNT,
   GUARD_PROGRAM_ADDRESS,
   getAssertMinDeltaInstruction,
@@ -14,6 +21,8 @@ const AGENT = address("Vote111111111111111111111111111111111111111");
 const MINT = address("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
 const TOKEN_ACCOUNT = address("SysvarC1ock11111111111111111111111111111111");
 const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
+const INSTRUCTIONS_SYSVAR = address("Sysvar1nstructions1111111111111111111111111");
+const agentSigner = createNoopSigner(AGENT);
 
 const discriminatorOf = (name: string) =>
   Array.from(idl.instructions.find((ix) => ix.name === name)?.discriminator ?? []);
@@ -36,13 +45,17 @@ describe("guard client", () => {
     expect(pda).toBe(await snapshotPda());
   });
 
-  it("builds snapshot with the IDL discriminator and the token account first", async () => {
+  it("builds snapshot with the IDL discriminator, the token account first and the agent signing", async () => {
     const snapshot = await snapshotPda();
-    const ix = getSnapshotInstruction({ agentTokenAccount: TOKEN_ACCOUNT, snapshot });
+    const ix = getSnapshotInstruction({
+      agentTokenAccount: TOKEN_ACCOUNT,
+      snapshot,
+      agent: agentSigner,
+    });
 
     expect(ix.programAddress).toBe(GUARD_PROGRAM_ADDRESS);
     expect(Array.from(ix.data)).toEqual(discriminatorOf("snapshot"));
-    expect(ix.accounts.map((a) => a.address)).toEqual([TOKEN_ACCOUNT, snapshot]);
+    expect(ix.accounts.map((a) => a.address)).toEqual([TOKEN_ACCOUNT, snapshot, AGENT]);
   });
 
   it("builds assert_min_delta with minDelta as a little-endian u64", async () => {
@@ -50,6 +63,7 @@ describe("guard client", () => {
     const ix = getAssertMinDeltaInstruction({
       agentTokenAccount: TOKEN_ACCOUNT,
       snapshot,
+      agent: agentSigner,
       minDelta: 9_950_000n,
     });
 
@@ -59,7 +73,13 @@ describe("guard client", () => {
     expect(new DataView(new Uint8Array(data.slice(8)).buffer).getBigUint64(0, true)).toBe(
       9_950_000n,
     );
-    expect(ix.accounts.map((a) => a.address)).toEqual([TOKEN_ACCOUNT, snapshot]);
+    // The instructions sysvar is filled in by default: the guard reads it to find the snapshot.
+    expect(ix.accounts.map((a) => a.address)).toEqual([
+      TOKEN_ACCOUNT,
+      snapshot,
+      AGENT,
+      INSTRUCTIONS_SYSVAR,
+    ]);
   });
 
   it("builds init_snapshot for the backend to sign as payer", async () => {
@@ -77,7 +97,8 @@ describe("guard client", () => {
 
   it("exposes the error codes of the program, in IDL order", () => {
     const codes = idl.errors.map((e) => e.code);
-    expect(codes).toEqual([6000, 6001, 6002, 6003, 6004, 6005]);
+    expect(codes).toEqual([6000, 6001, 6002, 6003, 6004, 6005, 6006, 6007, 6008, 6009]);
     expect(GUARD_ERROR__NOT_ASSOCIATED_TOKEN_ACCOUNT).toBe(6005);
+    expect(GUARD_ERROR__MIN_DELTA_NOT_MET).toBe(6004); // the UI and the docs match on it
   });
 });

@@ -48,6 +48,17 @@
               }
             ]
           }
+        },
+        {
+          "name": "agent",
+          "docs": [
+            "The guarantee is about the agent that signs the transaction (G-03)."
+          ],
+          "signer": true
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
         }
       ],
       "args": [
@@ -161,6 +172,13 @@
               }
             ]
           }
+        },
+        {
+          "name": "agent",
+          "docs": [
+            "Only the agent can set its own base (G-03)."
+          ],
+          "signer": true
         }
       ],
       "args": []
@@ -211,6 +229,26 @@
       "code": 6005,
       "name": "NotAssociatedTokenAccount",
       "msg": "Token account is not the associated token account of the snapshot agent and mint"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidAgent",
+      "msg": "The signer is not the snapshot agent"
+    },
+    {
+      "code": 6007,
+      "name": "CpiNotAllowed",
+      "msg": "The guard must be called by the transaction, not by another program"
+    },
+    {
+      "code": 6008,
+      "name": "MissingSnapshot",
+      "msg": "No guard snapshot of this token account earlier in this transaction"
+    },
+    {
+      "code": 6009,
+      "name": "RepeatedSnapshot",
+      "msg": "The transaction calls the guard snapshot more than once"
     }
   ],
   "types": [
