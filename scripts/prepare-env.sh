@@ -38,6 +38,7 @@ if [ -f Anchor.toml ]; then
   echo "==> Programa guard"
   if command -v anchor >/dev/null 2>&1; then
     anchor build
+    bash scripts/build-guard.sh
   else
     echo "AVISO: hay Anchor.toml pero no tienes anchor instalado (solo lo necesita el backend)." >&2
   fi
