@@ -75,6 +75,21 @@ export function failedInstructionIndex(err: unknown): number | null {
   return null;
 }
 
+/** `MinDeltaNotMet` del guard: el único error con el que el guard escribe GUARD_FAIL. */
+const MIN_DELTA_NOT_MET = 6004;
+
+/**
+ * El assert del guard falló porque el agente recibía menos del mínimo: `Custom(6004)` en su
+ * índice (D15). El log GUARD_FAIL solo da las cifras: cualquier paso anterior puede escribir uno
+ * falso, así que por sí solo no basta (OC-7).
+ */
+export function isGuardRevert(err: unknown, guardAssertIndex: number | null): boolean {
+  if (guardAssertIndex === null || failedInstructionIndex(err) !== guardAssertIndex) return false;
+  const detail = (err as { InstructionError: unknown[] }).InstructionError[1];
+  if (typeof detail !== "object" || detail === null || !("Custom" in detail)) return false;
+  return Number((detail as { Custom: unknown }).Custom) === MIN_DELTA_NOT_MET;
+}
+
 const expired = () =>
   new ApiClientError("BUILD_EXPIRED", "The transaction expired before it landed");
 
@@ -103,7 +118,7 @@ function toSendError(error: unknown, signal: AbortSignal): unknown {
 
 /**
  * Firma con la clave del agente, simula y envía. Si la simulación falla por el guard (su
- * índice y su log GUARD_FAIL), se envía igual para que revierta en la cadena (contrato: "La
+ * índice con MinDeltaNotMet y su log GUARD_FAIL), se envía igual para que revierta en la cadena (contrato: "La
  * tx revierte on-chain"; D16). Si falla por otra cosa, no se envía: no se paga la comisión
  * de una tx que no aporta nada.
  */
@@ -174,10 +189,7 @@ async function signSimulateAndSend({
   if (simErr === "BlockhashNotFound") throw expired();
   const failedAt = failedInstructionIndex(simErr);
   const guardFailed =
-    simErr !== null &&
-    failedAt !== null &&
-    failedAt === guardAssertIndex &&
-    parseGuardFail(simulation.value.logs) !== null;
+    isGuardRevert(simErr, guardAssertIndex) && parseGuardFail(simulation.value.logs) !== null;
   if (simErr !== null && !guardFailed) {
     const where = failedAt === null ? "" : ` at step ${failedAt}`;
     throw new ApiClientError("INTERNAL", `The transaction would fail${where}; nothing was sent`);

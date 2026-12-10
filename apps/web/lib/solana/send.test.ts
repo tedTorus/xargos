@@ -20,7 +20,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { ApiClientError } from "@/lib/api/errors";
 import type { AccountState } from "./check-accounts";
-import { failedInstructionIndex, type SendRpc, signAndSend } from "./send";
+import { failedInstructionIndex, isGuardRevert, type SendRpc, signAndSend } from "./send";
 
 let keyPair: CryptoKeyPair;
 let transactionBase64: string;
@@ -161,6 +161,19 @@ describe("signAndSend", () => {
     const error = await signAndSend({ rpc, ...base() }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiClientError);
     expect((error as ApiClientError).code).toBe("INTERNAL");
+    expect((error as ApiClientError).message).toContain("step 7");
+    expect(sent).toHaveLength(0);
+  });
+
+  // OC-7: un paso anterior puede escribir un GUARD_FAIL falso; si el assert falla por otra cosa
+  // (aquí StaleSnapshot, 6002), no es un revert del guard y no se envía.
+  it("does not send when the assert fails with another error, even with a GUARD_FAIL log", async () => {
+    const { rpc, sent } = fakeRpc({
+      simulationErr: { InstructionError: [7, { Custom: 6002 }] },
+      simulationLogs: ["Program log: GUARD_FAIL received=1 min=2"],
+    });
+    const error = await signAndSend({ rpc, ...base() }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiClientError);
     expect((error as ApiClientError).message).toContain("step 7");
     expect(sent).toHaveLength(0);
   });
@@ -369,6 +382,21 @@ describe("signAndSend when the rpc fails", () => {
     expect(error).toBeInstanceOf(ApiClientError);
     expect(error.code).toBe("INTERNAL");
     expect(error.message).not.toMatch(/Solana error|HTTP error/);
+  });
+});
+
+describe("isGuardRevert", () => {
+  it("is true only for MinDeltaNotMet (6004) at the assert index", () => {
+    expect(isGuardRevert({ InstructionError: [7, { Custom: 6004 }] }, 7)).toBe(true);
+    expect(isGuardRevert({ InstructionError: [7n, { Custom: 6004n }] }, 7)).toBe(true);
+  });
+
+  it("is false for another error, another step or no guard", () => {
+    expect(isGuardRevert({ InstructionError: [7, { Custom: 6002 }] }, 7)).toBe(false);
+    expect(isGuardRevert({ InstructionError: [7, "InvalidAccountData"] }, 7)).toBe(false);
+    expect(isGuardRevert({ InstructionError: [4, { Custom: 6004 }] }, 7)).toBe(false);
+    expect(isGuardRevert({ InstructionError: [7, { Custom: 6004 }] }, null)).toBe(false);
+    expect(isGuardRevert(null, 7)).toBe(false);
   });
 });
 

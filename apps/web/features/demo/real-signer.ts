@@ -9,6 +9,7 @@ import {
 import { DEMO_USDC_MINT, GUARD_PROGRAM_ID } from "@/lib/solana/guard";
 import {
   failedInstructionIndex,
+  isGuardRevert,
   type SendRpc,
   signAndSend,
   type WatchedAccounts,
@@ -87,8 +88,8 @@ export function createRealSigner({
     });
     if (err === null) return { outcome: "confirmed", signature };
     const instructionIndex = failedInstructionIndex(err);
-    // Solo "guard" si falló el assert y su log se lee (D15).
-    const guard = instructionIndex === assertIndex ? parseGuardFail(logs) : null;
+    // Solo "guard" si el assert falló con MinDeltaNotMet y su log se lee (D15, OC-7).
+    const guard = isGuardRevert(err, assertIndex) ? parseGuardFail(logs) : null;
     return {
       outcome: "reverted",
       signature,
