@@ -20,7 +20,7 @@ Formato: `ID | área | descripción | gravedad | estado`.
 |---|---|---|---|---|
 | OC-1 | verificador | El ID del programa guard sale de la respuesta del backend (`build.guard.programId`) y no está fijado en el cliente | Alta | Issue #149 |
 | OC-2 | verificador y comparación | La cuenta vigilada (`build.guard.watchedAccount`) sale de la respuesta: el cliente no comprueba que sea la ATA del agente para el mint de USDC demo | Alta | Issue #150 |
-| OC-3 | verificador y comparación | `System Allocate` sobre la wallet del agente no se rechaza ni se detecta, y deja su SOL bloqueado para siempre | Media | Issue #151 |
+| OC-3 | verificador y comparación | `System Allocate` sobre la wallet del agente no se rechaza ni se detecta, y deja su SOL bloqueado (confirmado con LiteSVM) | Media | Issue #151 |
 | OC-4 | comparación | Solo se comparan las cuentas que deriva el navegador más las que lista el backend: cualquier otra cuenta de token del agente se puede vaciar sin que se vea | Media (alta en mainnet) | Issue #152 |
 | OC-5 | comparación | `MAX_SOL_DROP_LAMPORTS` es una cifra fija medida una vez en devnet | Baja | Aceptado en devnet; revisar antes de mainnet |
 | OC-7 | envío | La web busca la línea `GUARD_FAIL` en todo el log de la simulación, no solo dentro de la llamada al guard | Baja | Issue #160 (G-08 en `guard-review-2026-12.md`) |
@@ -56,7 +56,15 @@ Comprobado en el código de Agave (`programs/system/src/system_processor.rs` y `
 
 **Escenario:** la transacción incluye `Allocate { space: 1 }` sobre la wallet del agente, que firma. No cambia ni el saldo ni el dueño, así que las dos comprobaciones pasan. Después, el agente ya no puede pagar comisiones ni enviar su SOL: queda bloqueado. No es un robo, pero es una pérdida.
 
-Pendiente de confirmar con un test (LiteSVM o devnet) antes de cerrar el arreglo: no se leyó el cuerpo de `get_system_account_kind`, solo el comentario que lo describe.
+**Confirmado con LiteSVM** (`litesvm` 1.6.3 de npm, 10 dic 2026, fuera del repo; el faucet de devnet no dio SOL). Con una wallet nueva de 0,1 SOL:
+
+- antes del ataque, la wallet paga comisiones y envía SOL;
+- `Allocate { space: 1 }` firmado por la wallet pasa (queda con `dataLen = 1`, mismo dueño y mismo saldo);
+- después, como pagadora de comisión: `InvalidAccountForFee`;
+- con otra cuenta pagando, enviar SOL desde ella: `InvalidArgument` ("Transfer: `from` must not carry data"), también con todo el saldo;
+- deshacerlo con `Allocate { space: 0 }`: `Custom(0)` (`AccountAlreadyInUse`).
+
+El SOL queda bloqueado para el uso normal. Solo saldría con `Assign` a un programa hecho para sacarlo, y el verificador ya rechaza `Assign`.
 
 **Arreglo propuesto:** añadir `Allocate` (8) y `AllocateWithSeed` (9) a `SYSTEM_FORBIDDEN`, con su test. La receta no los usa (no aparecen en `services/api/src`). Como segunda barrera, que `checkAgentAccounts` rechace que la wallet del agente tenga datos después de simular.
 
