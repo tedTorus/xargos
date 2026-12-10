@@ -16,6 +16,8 @@ export const GUARD_SLIPPAGE_BPS = 100;
  * `52mWSEdX…`): with no shock the wallet gains about 3.7M lamports, because the position's rent comes
  * back. The fee is charged before the snapshot runs, so it is not counted. Same margin as the web's
  * `MAX_SOL_DROP_LAMPORTS`, which checks the simulation; the guard checks it when the tx lands.
+ * It is below the rent of a token account (2 039 280 lamports): a recipe that leaves the agent a new
+ * account between snapshot and assert would fail with 6010, so it has to raise this limit.
  */
 export const MAX_LAMPORTS_SPENT = 2_000_000n;
 
