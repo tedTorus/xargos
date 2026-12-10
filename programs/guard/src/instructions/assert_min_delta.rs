@@ -32,7 +32,11 @@ pub struct AssertMinDelta<'info> {
     pub instructions: UncheckedAccount<'info>,
 }
 
-pub fn handle_assert_min_delta(ctx: Context<AssertMinDelta>, min_delta: u64) -> Result<()> {
+pub fn handle_assert_min_delta(
+    ctx: Context<AssertMinDelta>,
+    min_delta: u64,
+    max_lamports_spent: u64,
+) -> Result<()> {
     require!(min_delta > 0, GuardError::InvalidMinDelta);
     require_top_level()?;
     require_one_snapshot_before(
@@ -58,6 +62,17 @@ pub fn handle_assert_min_delta(ctx: Context<AssertMinDelta>, min_delta: u64) -> 
         // The UI reads this exact line to tell a guard revert from any other failure (D15).
         msg!("GUARD_FAIL received={} min={}", received, min_delta);
         return err!(GuardError::MinDeltaNotMet);
+    }
+
+    // The recipe also spends the agent's SOL (G-04). Checked after the USDC minimum, so a price
+    // shock still fails with MinDeltaNotMet (6004), the error the UI reads as a guard revert.
+    // The fee is charged before any instruction runs, so it is not part of `spent`.
+    let spent = snapshot
+        .lamports
+        .saturating_sub(ctx.accounts.agent.lamports());
+    if spent > max_lamports_spent {
+        msg!("GUARD_SOL_FAIL spent={} max={}", spent, max_lamports_spent);
+        return err!(GuardError::MaxLamportsSpentExceeded);
     }
     Ok(())
 }

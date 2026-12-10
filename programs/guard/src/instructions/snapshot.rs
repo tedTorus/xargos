@@ -33,6 +33,7 @@ pub fn handle_snapshot(ctx: Context<TakeSnapshot>) -> Result<()> {
     require_top_level()?;
     let snapshot = &mut ctx.accounts.snapshot;
     snapshot.amount = ctx.accounts.agent_token_account.amount;
+    snapshot.lamports = ctx.accounts.agent.lamports();
     snapshot.slot = Clock::get()?.slot;
     Ok(())
 }

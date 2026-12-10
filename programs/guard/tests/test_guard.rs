@@ -19,6 +19,10 @@ use solana_signer::Signer;
 use solana_transaction::Transaction;
 
 const USDC_DECIMALS: u8 = 6;
+/// SOL the recipe may take from the agent's wallet between snapshot and assert, like the backend's.
+const MAX_LAMPORTS_SPENT: u64 = 2_000_000;
+/// What the agent starts with in every test, so a step can take SOL from it.
+const AGENT_LAMPORTS: u64 = 1_000_000_000;
 
 type SendResult = Result<litesvm::types::TransactionMetadata, FailedTransactionMetadata>;
 
@@ -32,7 +36,7 @@ struct Env {
 }
 
 fn snapshot_pda(agent: &Pubkey, mint: &Pubkey) -> Pubkey {
-    Pubkey::find_program_address(&[b"snap", agent.as_ref(), mint.as_ref()], &guard::ID).0
+    Pubkey::find_program_address(&[b"snap2", agent.as_ref(), mint.as_ref()], &guard::ID).0
 }
 
 fn new_mint(svm: &mut LiteSVM, payer: &Keypair) -> Pubkey {
@@ -122,6 +126,7 @@ fn assert_ix(
     snapshot: &Pubkey,
     agent: &Pubkey,
     min_delta: u64,
+    max_lamports_spent: u64,
 ) -> Instruction {
     Instruction {
         program_id: guard::ID,
@@ -132,7 +137,11 @@ fn assert_ix(
             instructions: solana_instructions_sysvar::ID,
         }
         .to_account_metas(None),
-        data: guard::instruction::AssertMinDelta { min_delta }.data(),
+        data: guard::instruction::AssertMinDelta {
+            min_delta,
+            max_lamports_spent,
+        }
+        .data(),
     }
 }
 
@@ -142,12 +151,27 @@ impl Env {
     }
 
     fn assert_ix(&self, min_delta: u64) -> Instruction {
+        self.assert_with_sol_ix(min_delta, MAX_LAMPORTS_SPENT)
+    }
+
+    fn assert_with_sol_ix(&self, min_delta: u64, max_lamports_spent: u64) -> Instruction {
         assert_ix(
             &self.token_account,
             &self.snapshot,
             &self.agent.pubkey(),
             min_delta,
+            max_lamports_spent,
         )
+    }
+
+    /// A step that moves SOL out of the agent's wallet (System `Transfer`, signed by the agent).
+    fn take_sol_ix(&self, lamports: u64) -> Instruction {
+        system_transfer_ix(&self.agent.pubkey(), &self.payer.pubkey(), lamports)
+    }
+
+    /// A step that pays SOL into the agent's wallet.
+    fn give_sol_ix(&self, lamports: u64) -> Instruction {
+        system_transfer_ix(&self.payer.pubkey(), &self.agent.pubkey(), lamports)
     }
 
     /// What a swap pays the agent, inside the recipe transaction.
@@ -161,6 +185,17 @@ impl Env {
             amount,
         )
         .unwrap()
+    }
+}
+
+/// System program `Transfer`: instruction 2, then the amount, both little endian.
+fn system_transfer_ix(from: &Pubkey, to: &Pubkey, lamports: u64) -> Instruction {
+    let mut data = 2u32.to_le_bytes().to_vec();
+    data.extend_from_slice(&lamports.to_le_bytes());
+    Instruction {
+        program_id: system_program::ID,
+        accounts: vec![AccountMeta::new(*from, true), AccountMeta::new(*to, false)],
+        data,
     }
 }
 
@@ -191,6 +226,7 @@ fn setup() -> Env {
     svm.airdrop(&payer.pubkey(), 10_000_000_000).unwrap();
 
     let agent = Keypair::new();
+    svm.airdrop(&agent.pubkey(), AGENT_LAMPORTS).unwrap();
     let mint = new_mint(&mut svm, &payer);
     let token_account = new_token_account(&mut svm, &payer, &mint, &agent.pubkey());
     let snapshot = snapshot_pda(&agent.pubkey(), &mint);
@@ -316,7 +352,13 @@ fn fails_when_the_token_account_has_another_owner() {
     let foreign = new_token_account(&mut env.svm, &env.payer, &env.mint, &Pubkey::new_unique());
     let ixs = [
         env.snapshot_ix(),
-        assert_ix(&foreign, &env.snapshot, &env.agent.pubkey(), 1),
+        assert_ix(
+            &foreign,
+            &env.snapshot,
+            &env.agent.pubkey(),
+            1,
+            MAX_LAMPORTS_SPENT,
+        ),
     ];
     assert_fails_with(send(&mut env, &ixs), GuardError::InvalidOwner);
 }
@@ -329,7 +371,13 @@ fn fails_when_the_token_account_has_another_mint() {
         new_token_account(&mut env.svm, &env.payer, &other_mint, &env.agent.pubkey());
     let ixs = [
         env.snapshot_ix(),
-        assert_ix(&wrong_mint_account, &env.snapshot, &env.agent.pubkey(), 1),
+        assert_ix(
+            &wrong_mint_account,
+            &env.snapshot,
+            &env.agent.pubkey(),
+            1,
+            MAX_LAMPORTS_SPENT,
+        ),
     ];
     assert_fails_with(send(&mut env, &ixs), GuardError::InvalidMint);
 }
@@ -343,7 +391,13 @@ fn fails_when_assert_uses_another_token_account_of_the_agent() {
 
     let ixs = [
         env.snapshot_ix(), // on the associated account, balance 0
-        assert_ix(&other, &env.snapshot, &env.agent.pubkey(), 10_000_000),
+        assert_ix(
+            &other,
+            &env.snapshot,
+            &env.agent.pubkey(),
+            10_000_000,
+            MAX_LAMPORTS_SPENT,
+        ),
     ];
     assert_fails_with(send(&mut env, &ixs), GuardError::NotAssociatedTokenAccount);
 }
@@ -489,4 +543,68 @@ fn fails_when_assert_is_called_by_another_program() {
         by_cpi(env.assert_ix(10_000_000)),
     ];
     assert_fails_with(send(&mut env, &ixs), GuardError::CpiNotAllowed);
+}
+
+// ---------- SOL taken from the agent's wallet (G-04, #156) ----------
+
+#[test]
+fn passes_when_the_agent_spends_no_more_sol_than_allowed() {
+    let mut env = setup();
+    let ixs = [
+        env.snapshot_ix(),
+        env.take_sol_ix(MAX_LAMPORTS_SPENT),
+        env.pay_agent_ix(10_000_000),
+        env.assert_ix(10_000_000),
+    ];
+    send(&mut env, &ixs).unwrap();
+}
+
+#[test]
+fn fails_when_the_agent_spends_more_sol_than_allowed_and_logs_it() {
+    let mut env = setup();
+    let ixs = [
+        env.snapshot_ix(),
+        env.take_sol_ix(MAX_LAMPORTS_SPENT + 1),
+        env.pay_agent_ix(10_000_000),
+        env.assert_ix(10_000_000),
+    ];
+    let failed = assert_fails_with(send(&mut env, &ixs), GuardError::MaxLamportsSpentExceeded);
+    assert!(
+        failed
+            .meta
+            .logs
+            .iter()
+            .any(|line| line.contains("GUARD_SOL_FAIL spent=2000001 max=2000000")),
+        "GUARD_SOL_FAIL log not found in {:?}",
+        failed.meta.logs
+    );
+}
+
+#[test]
+fn counts_sol_paid_into_the_wallet_as_nothing_spent() {
+    let mut env = setup();
+    let ixs = [
+        env.snapshot_ix(),
+        env.give_sol_ix(5_000_000),
+        env.pay_agent_ix(10_000_000),
+        env.assert_with_sol_ix(10_000_000, 0),
+    ];
+    send(&mut env, &ixs).unwrap();
+}
+
+#[test]
+fn checks_the_usdc_minimum_first_so_a_guard_revert_stays_6004() {
+    let mut env = setup();
+    let ixs = [
+        env.snapshot_ix(),
+        env.take_sol_ix(MAX_LAMPORTS_SPENT + 1),
+        env.pay_agent_ix(5_000_000),
+        env.assert_ix(10_000_000),
+    ];
+    assert_fails_with(send(&mut env, &ixs), GuardError::MinDeltaNotMet);
+}
+
+#[test]
+fn keeps_max_lamports_spent_exceeded_as_error_6010() {
+    assert_eq!(u32::from(GuardError::MaxLamportsSpentExceeded), 6010);
 }
